@@ -70,6 +70,7 @@ Off until you turn it on under **Settings > Search > Bookmarks**. Then search al
 - Your browsers' bookmarks, from every profile of Chrome, Edge, Brave, Vivaldi, Opera, Helium and other Chromium browsers, and Firefox. They're only ever read, never written, read again when they change, and open in the browser and profile they came from. Choose which browsers and profiles count
 - Your own bookmarks: web addresses, files, folders and commands, in folders, added in Settings or with **Add to bookmarks** on a result's right-click menu, where you can also change or remove them
 - Bookmarks your organization adds with the Bookmarks policy, shown to you but not removable
+- The managed folder an organization puts into the browsers by policy: Edge's ManagedFavorites, Chrome's, Brave's and Chromium's ManagedBookmarks, and Firefox's ManagedBookmarks and Bookmarks (Registry or policies.json), under the folder's own name. A policy change shows within seconds
 
 Each browser bookmark shows its site's icon, read from what the browser already keeps on disk, never downloaded. Bookmarks take part in the Best match.
 

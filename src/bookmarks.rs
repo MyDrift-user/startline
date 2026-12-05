@@ -162,6 +162,123 @@ pub fn parse_chromium(json: &str) -> Vec<Found> {
     out
 }
 
+/// The bookmarks an organization puts into a browser by policy (Chromium's ManagedBookmarks, Edge's ManagedFavorites,
+/// Firefox's ManagedBookmarks): a list whose first entry may be `{"toplevel_name": ...}`, then `{name, url}` and
+/// `{name, children}`. They sit in one folder, named by `toplevel_name` or else `folder`.
+pub fn parse_managed(list: &Value, folder: &str) -> Vec<Found> {
+    fn walk(items: &[Value], folder: &str, out: &mut Vec<Found>) {
+        for item in items {
+            let name = item.get("name").and_then(Value::as_str).unwrap_or_default();
+            if let Some(children) = item.get("children").and_then(Value::as_array) {
+                walk(children, &format!("{folder}/{name}"), out);
+            } else if let Some(url) = item.get("url").and_then(Value::as_str).filter(|url| openable(url)) {
+                out.push(Found { folder: folder.to_string(), name: if name.is_empty() { url.to_string() } else { name.to_string() }, url: url.to_string() });
+            }
+        }
+    }
+    let Some(items) = list.as_array() else { return Vec::new() };
+    let top = items.iter().find_map(|i| i.get("toplevel_name").and_then(Value::as_str)).filter(|n| !n.trim().is_empty()).unwrap_or(folder);
+    let mut out = Vec::new();
+    walk(items, top, &mut out);
+    out
+}
+
+/// Firefox's Bookmarks policy: `[{Title, URL, Folder}]`, each in the folder it names or at the top.
+pub fn parse_firefox_bookmarks(list: &Value) -> Vec<Found> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|item| {
+            let url = item.get("URL").and_then(Value::as_str).filter(|url| openable(url))?;
+            let name = item.get("Title").and_then(Value::as_str).filter(|t| !t.is_empty()).unwrap_or(url); // i18n-ignore: policy names
+            Some(Found { folder: item.get("Folder").and_then(Value::as_str).unwrap_or_default().to_string(), name: name.to_string(), url: url.to_string() }) // i18n-ignore: policy names
+        })
+        .collect()
+}
+
+/// Where each browser takes its organization's bookmarks from: its name as Startline gives it, its policy key and value,
+/// and the folder's name when the policy doesn't give one, as the browser shows it.
+const MANAGED: [(&str, &str, &str, &str); 4] = [
+    ("Edge", r"SOFTWARE\Policies\Microsoft\Edge", "ManagedFavorites", tx("Managed favorites")), // i18n-ignore: browser names and policies
+    ("Chrome", r"SOFTWARE\Policies\Google\Chrome", "ManagedBookmarks", tx("Managed bookmarks")), // i18n-ignore: browser names and policies
+    ("Brave", r"SOFTWARE\Policies\BraveSoftware\Brave", "ManagedBookmarks", tx("Managed bookmarks")), // i18n-ignore: browser names and policies
+    ("Chromium", r"SOFTWARE\Policies\Chromium", "ManagedBookmarks", tx("Managed bookmarks")), // i18n-ignore: browser names and policies
+];
+
+/// A policy's JSON text from the machine's policies, or else the user's.
+fn policy_json(key: &str, name: &str) -> Option<Value> {
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+    [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER].into_iter().find_map(|root| crate::platform::reg_text(root, key, name)).and_then(|text| serde_json::from_str(&text).ok())
+}
+
+/// Firefox's Bookmarks policy as the Registry holds it: numbered keys with Title, URL and Folder.
+fn firefox_registry_bookmarks() -> Vec<Value> {
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+    let mut out = Vec::new();
+    for root in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
+        for n in 1..=500 {
+            let key = format!(r"SOFTWARE\Policies\Mozilla\Firefox\Bookmarks\{n}"); // i18n-ignore: policy key
+            let Some(url) = crate::platform::reg_text(root, &key, "URL") else { break };
+            let text = |name: &str| crate::platform::reg_text(root, &key, name).unwrap_or_default();
+            out.push(serde_json::json!({"URL": url, "Title": text("Title"), "Folder": text("Folder")})); // i18n-ignore: policy names
+        }
+    }
+    out
+}
+
+/// The bookmarks organizations put into each browser by policy, by browser. Read again every few seconds, so a policy
+/// change shows without a restart.
+pub fn managed_by_browser(firefox_dirs: &[PathBuf]) -> Vec<(&'static str, Vec<Found>)> {
+    let mut out: Vec<(&'static str, Vec<Found>)> = Vec::new();
+    for (browser, key, name, folder) in MANAGED {
+        let found = policy_json(key, name).map(|list| parse_managed(&list, tr(folder))).unwrap_or_default();
+        if !found.is_empty() {
+            out.push((browser, found));
+        }
+    }
+    // Firefox: the Registry first, as Firefox itself, then policies.json beside the program.
+    let firefox_key = r"SOFTWARE\Policies\Mozilla\Firefox"; // i18n-ignore: policy key
+    let file: Option<Value> = firefox_dirs.iter().find_map(|dir| std::fs::read_to_string(dir.join("distribution").join("policies.json")).ok()).and_then(|t| serde_json::from_str(&t).ok()); // i18n-ignore: file names
+    let from_file = |name: &str| file.as_ref().and_then(|f| f.pointer(&format!("/policies/{name}")).cloned());
+    let managed = policy_json(firefox_key, "ManagedBookmarks").or_else(|| from_file("ManagedBookmarks")); // i18n-ignore: policy names
+    let mut found = managed.map(|list| parse_managed(&list, tr("Managed bookmarks"))).unwrap_or_default();
+    let listed = firefox_registry_bookmarks();
+    let listed = if listed.is_empty() { from_file("Bookmarks").unwrap_or(Value::Null) } else { Value::Array(listed) }; // i18n-ignore: policy names
+    found.extend(parse_firefox_bookmarks(&listed));
+    if !found.is_empty() {
+        out.push(("Firefox", found)); // i18n-ignore: browser name
+    }
+    out
+}
+
+/// Where Firefox is installed, for its policies.json.
+fn firefox_dirs(profiles: &[Profile]) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = profiles.iter().filter(|p| p.engine == Engine::Firefox).filter_map(|p| p.program.as_ref()).filter_map(|p| Path::new(p).parent().map(Path::to_path_buf)).collect();
+    dirs.extend(["ProgramFiles", "ProgramFiles(x86)"].iter().filter_map(std::env::var_os).map(|root| PathBuf::from(root).join("Mozilla Firefox"))); // i18n-ignore: names on disk
+    dirs
+}
+
+/// Adds the organization's bookmarks to the first profile of their browser, or to a profile of their own when the
+/// browser has none with bookmarks yet, so they follow that browser's switch.
+fn add_managed(profiles: &mut Vec<Profile>, marks: &mut Vec<(usize, Found)>, managed: Vec<(&'static str, Vec<Found>)>) {
+    for (browser, found) in managed {
+        let at = match profiles.iter().position(|p| p.browser == browser) {
+            Some(at) => at,
+            None => {
+                let engine = if browser == "Firefox" { Engine::Firefox } else { Engine::Chromium }; // i18n-ignore: browser name
+                let exe = match browser {
+                    "Edge" => "msedge.exe".to_string(), // i18n-ignore: program names
+                    other => format!("{}.exe", other.to_ascii_lowercase()),
+                };
+                let program = registered_program(&exe);
+                profiles.push(Profile { key: format!("{browser}/-"), browser: browser.to_string(), name: String::new(), engine, dir: PathBuf::new(), arg: String::new(), program });
+                profiles.len() - 1
+            }
+        };
+        marks.extend(found.into_iter().map(|f| (at, f)));
+    }
+}
+
 /// The bookmarks in a copy of Firefox's places.sqlite. Tags aren't bookmarks of their own, and are left out.
 pub fn read_firefox(db: &crate::sqlite::Db) -> Vec<Found> {
     let sql = "SELECT b.id, b.parent, b.type, b.title, p.url, b.guid FROM moz_bookmarks b LEFT JOIN moz_places p ON p.id = b.fk ORDER BY b.parent, b.position"; // i18n-ignore: names on disk, in files and on the command line
@@ -489,6 +606,7 @@ pub fn watch(ctx: egui::Context, on: Arc<AtomicBool>, own_urls: Arc<Mutex<HashSe
         let mut last = Vec::new();
         let mut read_at: Option<Instant> = None;
         let mut read_for: HashSet<String> = HashSet::new();
+        let mut last_managed = Vec::new();
         loop {
             std::thread::sleep(Duration::from_secs(if last.is_empty() { 1 } else { 4 }));
             if !on.load(Ordering::Relaxed) {
@@ -507,8 +625,9 @@ pub fn watch(ctx: egui::Context, on: Arc<AtomicBool>, own_urls: Arc<Mutex<HashSe
                 profiles.extend(firefox_profiles());
             }
             let now = stamp(&profiles);
+            let managed = managed_by_browser(&firefox_dirs(&profiles));
             // A web bookmark of one's own added since gets its site's picture at the next reading.
-            if now == last && *own_urls.lock().unwrap() == read_for {
+            if now == last && *own_urls.lock().unwrap() == read_for && managed == last_managed {
                 continue;
             }
             // Firefox's places changes with every page visited: it's copied and read at most twice a minute.
@@ -528,7 +647,10 @@ pub fn watch(ctx: egui::Context, on: Arc<AtomicBool>, own_urls: Arc<Mutex<HashSe
                 }
             }
             read_for = also;
-            *shared.write().unwrap() = Library { profiles: profiles.clone(), marks, favicons };
+            let mut all = profiles.clone();
+            last_managed = managed.clone();
+            add_managed(&mut all, &mut marks, managed);
+            *shared.write().unwrap() = Library { profiles: all, marks, favicons };
             changed.fetch_add(1, Ordering::Relaxed);
             ctx.request_repaint();
         }
@@ -546,6 +668,11 @@ pub fn probe_report() -> String {
         let (found, pictures) = read_profile(profile, &HashSet::new());
         let pictured = found.iter().filter(|f| crate::favicons::lookup(&pictures, &f.url).is_some()).count();
         out.push_str(&format!("  {} bookmarks={} with pictures={pictured} program={} read in {:?}\n", profile.key, found.len(), profile.program.is_some(), started.elapsed())); // i18n-ignore: probe report for tests
+    }
+    for (browser, found) in managed_by_browser(&firefox_dirs(&profiles)) {
+        for f in found {
+            out.push_str(&format!("  managed {browser}: {} | {} | {}\n", f.folder, f.name, f.url)); // i18n-ignore: probe report for tests
+        }
     }
     out
 }
@@ -734,6 +861,27 @@ mod tests {
         );
         assert!(parse_chromium("not json").is_empty());
         assert!(parse_chromium("{}").is_empty());
+    }
+
+    #[test]
+    fn an_organizations_bookmarks_are_read_from_its_policies() {
+        let edge: Value = serde_json::from_str(r#"[
+            {"toplevel_name": "Contoso links"},
+            {"name": "Intranet", "url": "https://intranet.contoso.com/"},
+            {"name": "HR", "children": [{"name": "Holidays", "url": "https://hr.contoso.com/holidays"}, {"name": "Script", "url": "javascript:alert(1)"}]}
+        ]"#).unwrap();
+        let got: Vec<(String, String)> = parse_managed(&edge, "Managed favorites").into_iter().map(|f| (f.folder, f.name)).collect();
+        assert_eq!(got, [("Contoso links".to_string(), "Intranet".to_string()), ("Contoso links/HR".to_string(), "Holidays".to_string())]);
+        let unnamed: Value = serde_json::from_str(r#"[{"url": "https://wiki.contoso.com/"}]"#).unwrap();
+        assert_eq!(parse_managed(&unnamed, "Managed bookmarks")[0].folder, "Managed bookmarks", "without a top-level name, the browser's own");
+        assert!(parse_managed(&Value::Null, "x").is_empty());
+        let firefox: Value = serde_json::from_str(r#"[{"Title": "Tickets", "URL": "https://tickets.contoso.com/", "Folder": "Contoso"}, {"URL": "https://plain.contoso.com/"}, {"Title": "No address"}]"#).unwrap();
+        let got: Vec<(String, String)> = parse_firefox_bookmarks(&firefox).into_iter().map(|f| (f.folder, f.name)).collect();
+        assert_eq!(got, [("Contoso".to_string(), "Tickets".to_string()), (String::new(), "https://plain.contoso.com/".to_string())]);
+        let mut profiles = Vec::new();
+        let mut marks = Vec::new();
+        add_managed(&mut profiles, &mut marks, vec![("Edge", parse_managed(&edge, "Managed favorites"))]);
+        assert_eq!((profiles.len(), profiles[0].key.as_str(), marks.len()), (1, "Edge/-", 2), "a browser without bookmarks of its own still gets a switch");
     }
 
     #[test]

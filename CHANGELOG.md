@@ -21,6 +21,7 @@ The calculator is a real one now, with currencies and time zones; the menu can s
 - Dates such as today + 1 month - 2 days, in English, German and Italian
 - A phone number typed into search can be called on your phone through Phone Link, with a switch of its own (#3)
 - Only what a result was found by is picked out in its name: a word's start, a piece of two letters or more, or the initials. A web search, a question, a sum and a phone number no longer have stray letters marked (#5)
+- The bookmarks an organization puts into Edge, Chrome, Brave, Chromium and Firefox by policy (the managed folder, and Firefox's Bookmarks policy) are found too, under the folder's name, such as "Contoso links, Edge", with that browser's switch; a policy change shows without a restart (#1)
 - Bookmarks, people and mail no longer end up behind the web search after the Search page of Settings was opened while they were off; settings that ended up there move back once (#5)
 - "Nothing found" no longer flashes while file results are still coming (#5)
 - The regular expression switch in the search box is for the searches until the menu closes; whether searches are regular expressions at first stays a setting (#5)
