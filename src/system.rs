@@ -8,7 +8,7 @@ use crate::platform;
 use crate::styles::NativeCorner;
 use std::collections::VecDeque;
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU8, AtomicU16, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -459,18 +459,18 @@ fn press_keys(keys: &[(u16, bool)]) {
 
 // ---- The Start key decision, kept free of Windows calls so it can be tested ----
 
-/// The Start key is held back from Windows the moment it goes down. Windows only ever hears
-/// about it when it turns out to be part of a shortcut, so the real menu has nothing to
-/// react to. Covering the press up afterwards is not reliable: whether Windows opens its
-/// menu depends on timing, and it did open whenever this menu had the focus.
+/// Every key reaches Windows and the other programs watching the keyboard just as it was pressed, the Start key's
+/// press included, so Start + E and every other shortcut stays theirs. Only the release of a lone Start press is
+/// taken: it is held back and handed on with an unassigned key tapped before it, so Windows sees a shortcut it has no
+/// use for instead of a lone press, and doesn't open its own menu. The same as AutoHotkey's menu mask.
 #[derive(Default)]
 pub struct WinKeyMachine {
     win_down: bool,
-    /// Windows was told the Start key is down, so its release belongs to Windows too.
-    told_windows: bool,
+    /// Another key, a mouse button or Ctrl or Alt came with the Start key: a shortcut, Windows' business.
+    shortcut: bool,
     /// Shift was held: the person asked for the real Start menu.
     native: bool,
-    /// The press already did its job, so the release should do nothing more.
+    /// Start + S opened the search, so the release should do nothing more.
     consumed: bool,
     /// A key whose press was held back, so its release is held back too. Only that one release.
     swallow_up: Option<u16>,
@@ -481,17 +481,13 @@ pub struct WinKeyMachine {
 pub struct KeyDecision {
     /// Keep this key event from reaching Windows.
     pub swallow: bool,
-    /// Tell Windows the Start key went down, then press this key: it is a shortcut.
-    pub shortcut_key: Option<u16>,
-    /// Hand Windows the whole Start key press: this menu isn't taking it over.
-    pub replay_press: bool,
+    /// Hand Windows the Start key's release with the mask key tapped first, so its own menu stays shut.
+    pub masked_release: bool,
     pub open: Option<Opened>,
     pub open_native: bool,
-    pub lock: bool,
 }
 
 const VK_S: u16 = 0x53;
-const VK_L: u16 = 0x4C;
 
 /// Longer than this without any Start key event, and its release was missed (say, it was let
 /// go on the lock screen). A key held down keeps repeating well within this time.
@@ -514,23 +510,22 @@ impl WinKeyMachine {
                     self.consumed = false;
                     self.native = shift && !ctrl_or_alt;
                     // Ctrl or Alt first means a shortcut, such as switching desktops.
-                    self.told_windows = ctrl_or_alt;
+                    self.shortcut = ctrl_or_alt;
                 }
-                decision.swallow = !self.told_windows;
-            } else {
-                let was_down = std::mem::take(&mut self.win_down);
-                if was_down && !self.told_windows {
+            } else if std::mem::take(&mut self.win_down) && !self.shortcut {
+                if self.consumed {
                     decision.swallow = true;
-                    if self.consumed {
-                        // Start + S or Start + L already did what was wanted.
-                    } else if self.native || shift {
-                        decision.open_native = true;
-                    } else if take_start {
-                        decision.open = Some(Opened::Menu);
-                    } else {
-                        decision.replay_press = true;
-                    }
+                    decision.masked_release = true;
+                } else if self.native || shift {
+                    decision.swallow = true;
+                    decision.masked_release = true;
+                    decision.open_native = true;
+                } else if take_start {
+                    decision.swallow = true;
+                    decision.masked_release = true;
+                    decision.open = Some(Opened::Menu);
                 }
+                // Not taking the Start key over: the release goes through and Windows opens its own menu.
             }
             return decision;
         }
@@ -542,7 +537,7 @@ impl WinKeyMachine {
                 return decision;
             }
         }
-        if self.win_down && !self.told_windows && down {
+        if self.win_down && !self.shortcut && down {
             if time.wrapping_sub(self.last_win_event) > WIN_KEY_STALE_MS {
                 // Its release was missed. This is ordinary typing, not a shortcut.
                 self.win_down = false;
@@ -551,20 +546,13 @@ impl WinKeyMachine {
             if is_modifier(vk) {
                 return decision;
             }
-            let plain = !shift && !ctrl_or_alt;
-            decision.swallow = true;
-            if vk == VK_S && take_search && plain {
+            if vk == VK_S && take_search && !shift && !ctrl_or_alt && !self.consumed {
                 self.consumed = true;
                 self.swallow_up = Some(vk);
+                decision.swallow = true;
                 decision.open = Some(Opened::Search);
-            } else if vk == VK_L && plain {
-                // Windows reads Start + L from the keyboard itself and ignores a simulated one.
-                self.consumed = true;
-                self.swallow_up = Some(vk);
-                decision.lock = true;
-            } else {
-                self.told_windows = true;
-                decision.shortcut_key = Some(vk);
+            } else if !self.consumed {
+                self.shortcut = true;
             }
         }
         decision
@@ -576,14 +564,11 @@ impl WinKeyMachine {
         *self = WinKeyMachine::default();
     }
 
-    /// A mouse button or wheel used with Start, as in Start + scroll. True if Windows should
-    /// now be told the Start key is down.
-    pub fn on_mouse(&mut self) -> bool {
-        if self.win_down && !self.told_windows && !self.consumed {
-            self.told_windows = true;
-            return true;
+    /// A mouse button or wheel used with Start, as in Start + scroll: a shortcut.
+    pub fn on_mouse(&mut self) {
+        if self.win_down && !self.consumed {
+            self.shortcut = true;
         }
-        false
     }
 }
 
@@ -608,7 +593,7 @@ pub fn taskbar_target(start: &[RECT], search: &[RECT], point: POINT, take_start:
         None
     }
 }
-static LAST_WIN_KEY: AtomicU16 = AtomicU16::new(VK_LWIN.0);
+
 static SYSTEM_WINDOW: AtomicIsize = AtomicIsize::new(0);
 /// Set when the screen goes to the lock screen, a UAC prompt or Ctrl+Alt+Del. Windows doesn't show a
 /// Start key held back by the hook as down to GetAsyncKeyState, so this is how the hook learns that a
@@ -691,22 +676,12 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
                             held(VK_CONTROL) || held(VK_MENU)
                         ));
                     }
-                    if let Some(key) = decision.shortcut_key {
-                        let win = LAST_WIN_KEY.load(Ordering::Relaxed);
-                        let extended = info.flags.0 & LLKHF_EXTENDED.0 != 0;
-                        send_strokes(&[stroke(win, false, 0, false), stroke(key, false, info.scanCode as u16, extended)]);
-                    }
-                    if vk == VK_LWIN.0 || vk == VK_RWIN.0 {
-                        LAST_WIN_KEY.store(vk, Ordering::Relaxed);
-                    }
-                    if decision.replay_press {
-                        press_keys(&[(vk, false), (vk, true)]);
+                    if decision.masked_release {
+                        // One SendInput, so nothing can come between the mask key and the release.
+                        press_keys(&[(MASK_KEY, false), (MASK_KEY, true), (vk, true)]);
                     }
                     if decision.open_native {
                         send_job(Job::OpenNative);
-                    }
-                    if decision.lock {
-                        send_job(Job::Lock);
                     }
                     match decision.open {
                         Some(Opened::Menu) => send_job(Job::Toggle),
@@ -727,10 +702,10 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
     unsafe {
         if code as u32 == HC_ACTION {
             let message = wparam.0 as u32;
-            if matches!(message, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_MOUSEWHEEL | WM_MOUSEHWHEEL)
-                && machine().as_mut().is_some_and(|machine| machine.on_mouse())
-            {
-                press_keys(&[(LAST_WIN_KEY.load(Ordering::Relaxed), false)]);
+            if matches!(message, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_MOUSEWHEEL | WM_MOUSEHWHEEL) {
+                if let Some(machine) = machine().as_mut() {
+                    machine.on_mouse();
+                }
             }
             if message == WM_LBUTTONDOWN || message == WM_LBUTTONUP {
                 let info = &*(lparam.0 as *const MSLLHOOKSTRUCT);
@@ -800,7 +775,6 @@ enum Job {
     ToggleSearch,
     Open,
     OpenNative,
-    Lock,
     Foreground(isize),
 }
 
@@ -820,9 +794,6 @@ fn window_thread(shared: Arc<Shared>, jobs: Receiver<Job>) {
             Job::ToggleSearch => shared.toggle(Opened::Search),
             Job::Open => shared.open(Opened::Search),
             Job::OpenNative => shared.open_native_start(),
-            Job::Lock => {
-                let _ = unsafe { windows::Win32::System::Shutdown::LockWorkStation() };
-            }
             Job::Foreground(raw) => on_foreground(&shared, HWND(raw as *mut c_void)),
         }
         if started.elapsed() > Duration::from_millis(100) {
@@ -1374,6 +1345,7 @@ mod tests {
     const E: u16 = 0x45;
     const LEFT_ARROW: u16 = VK_LEFT.0;
     const SHIFT: u16 = VK_LSHIFT.0;
+    const VK_L: u16 = 0x4C;
 
     #[test]
     fn the_taskbar_search_button_opens_the_search_and_never_reaches_windows() {
@@ -1402,60 +1374,44 @@ mod tests {
         m.on_key(vk, down, true, false, true, true, 0)
     }
 
-    #[test]
-    fn windows_never_hears_a_lone_start_key() {
-        let mut m = WinKeyMachine::default();
-        assert!(tap(&mut m, WIN, true).swallow, "the press is held back");
-        let up = tap(&mut m, WIN, false);
-        assert!(up.swallow, "and so is the release");
-        assert_eq!(up.open, Some(Opened::Menu));
-        assert!(!up.replay_press && !up.open_native);
-    }
+    const PASS: KeyDecision = KeyDecision { swallow: false, masked_release: false, open: None, open_native: false };
 
     #[test]
-    fn every_press_is_decided_the_same_way() {
+    fn a_lone_start_press_opens_the_menu_and_windows_sees_a_masked_release() {
         let mut m = WinKeyMachine::default();
         for _ in 0..3 {
-            assert!(tap(&mut m, WIN, true).swallow);
+            assert_eq!(tap(&mut m, WIN, true), PASS, "the press reaches Windows and every other keyboard watcher");
             let up = tap(&mut m, WIN, false);
-            assert!(up.swallow);
+            assert!(up.swallow && up.masked_release, "the release goes on behind the mask key");
             assert_eq!(up.open, Some(Opened::Menu));
+            assert!(!up.open_native);
         }
     }
 
     #[test]
-    fn holding_the_key_still_tells_windows_nothing() {
+    fn holding_the_key_is_still_one_press() {
         let mut m = WinKeyMachine::default();
         for time in [0, 300, 330, 360] {
-            assert!(m.on_key(WIN, true, false, false, true, true, time).swallow);
+            assert_eq!(m.on_key(WIN, true, false, false, true, true, time), PASS);
         }
         assert_eq!(m.on_key(WIN, false, false, false, true, true, 400).open, Some(Opened::Menu));
     }
 
     #[test]
-    fn shortcuts_reach_windows_in_the_right_order() {
-        let mut m = WinKeyMachine::default();
-        tap(&mut m, WIN, true);
-        let e = tap(&mut m, E, true);
-        assert_eq!(e.shortcut_key, Some(E), "Windows is told about Start, then gets the key");
-        assert!(e.swallow);
-        assert_eq!(tap(&mut m, E, false), KeyDecision::default(), "the release goes straight through");
-        assert_eq!(tap(&mut m, WIN, false), KeyDecision::default(), "and so does Start's");
+    fn shortcuts_pass_untouched_from_press_to_release() {
+        for key in [E, LEFT_ARROW, VK_L, 0x56] {
+            let mut m = WinKeyMachine::default();
+            assert_eq!(tap(&mut m, WIN, true), PASS);
+            assert_eq!(tap(&mut m, key, true), PASS, "{key:#x} goes to Windows and the other watchers as it was");
+            assert_eq!(tap(&mut m, key, false), PASS);
+            assert_eq!(tap(&mut m, key, true), PASS, "a second press too");
+            assert_eq!(tap(&mut m, key, false), PASS);
+            assert_eq!(tap(&mut m, WIN, false), PASS, "and Start's release: no menu, nothing sent");
+        }
     }
 
     #[test]
-    fn a_second_key_in_a_shortcut_goes_straight_through() {
-        let mut m = WinKeyMachine::default();
-        tap(&mut m, WIN, true);
-        assert_eq!(tap(&mut m, LEFT_ARROW, true).shortcut_key, Some(LEFT_ARROW));
-        tap(&mut m, LEFT_ARROW, false);
-        assert_eq!(tap(&mut m, LEFT_ARROW, true), KeyDecision::default());
-        tap(&mut m, LEFT_ARROW, false);
-        assert_eq!(tap(&mut m, WIN, false), KeyDecision::default());
-    }
-
-    #[test]
-    fn start_plus_s_opens_our_menu_with_nothing_left_over() {
+    fn start_plus_s_opens_our_search_with_nothing_left_over() {
         let mut m = WinKeyMachine::default();
         tap(&mut m, WIN, true);
         let s = tap(&mut m, VK_S, true);
@@ -1463,36 +1419,33 @@ mod tests {
         assert_eq!(s.open, Some(Opened::Search));
         assert!(tap(&mut m, VK_S, false).swallow);
         let up = tap(&mut m, WIN, false);
-        assert!(up.swallow);
+        assert!(up.swallow && up.masked_release, "Windows must not open its menu on the release either");
         assert_eq!(up.open, None);
     }
 
     #[test]
-    fn start_plus_l_locks_the_pc() {
+    fn start_plus_s_is_windows_own_when_search_is_not_taken_over() {
         let mut m = WinKeyMachine::default();
-        tap(&mut m, WIN, true);
-        let l = tap(&mut m, VK_L, true);
-        assert!(l.lock && l.swallow);
-        assert_eq!(l.shortcut_key, None);
+        m.on_key(WIN, true, false, false, true, false, 0);
+        assert_eq!(m.on_key(VK_S, true, false, false, true, false, 0), PASS);
+        assert_eq!(m.on_key(WIN, false, false, false, true, false, 0), PASS);
     }
 
     #[test]
     fn screenshot_shortcut_is_left_alone() {
         let mut m = WinKeyMachine::default();
         tap(&mut m, WIN, true);
-        assert_eq!(with_shift(&mut m, SHIFT, true), KeyDecision::default(), "Shift itself isn't a shortcut yet");
-        let s = with_shift(&mut m, VK_S, true);
-        assert_eq!(s.shortcut_key, Some(VK_S), "Start + Shift + S must still take a screenshot");
-        assert_eq!(s.open, None);
-        assert_eq!(with_shift(&mut m, WIN, false), KeyDecision::default());
+        assert_eq!(with_shift(&mut m, SHIFT, true), PASS, "Shift itself isn't a shortcut yet");
+        assert_eq!(with_shift(&mut m, VK_S, true), PASS, "Start + Shift + S must still take a screenshot");
+        assert_eq!(with_shift(&mut m, WIN, false), PASS);
     }
 
     #[test]
     fn shift_then_start_gives_the_real_menu_on_release() {
         let mut m = WinKeyMachine::default();
-        assert!(with_shift(&mut m, WIN, true).swallow);
+        assert_eq!(with_shift(&mut m, WIN, true), PASS);
         let up = with_shift(&mut m, WIN, false);
-        assert!(up.swallow && up.open_native);
+        assert!(up.swallow && up.masked_release && up.open_native);
         assert_eq!(up.open, None);
     }
 
@@ -1506,18 +1459,16 @@ mod tests {
     #[test]
     fn ctrl_or_alt_with_start_is_windows_business() {
         let mut m = WinKeyMachine::default();
-        assert_eq!(m.on_key(WIN, true, false, true, true, true, 0), KeyDecision::default());
-        assert_eq!(m.on_key(LEFT_ARROW, true, false, true, true, true, 0), KeyDecision::default());
-        assert_eq!(m.on_key(WIN, false, false, true, true, true, 0), KeyDecision::default());
+        assert_eq!(m.on_key(WIN, true, false, true, true, true, 0), PASS);
+        assert_eq!(m.on_key(LEFT_ARROW, true, false, true, true, true, 0), PASS);
+        assert_eq!(m.on_key(WIN, false, false, true, true, true, 0), PASS);
     }
 
     #[test]
     fn switched_off_means_nothing_changes_for_the_start_key() {
         let mut m = WinKeyMachine::default();
-        m.on_key(WIN, true, false, false, false, true, 0);
-        let up = m.on_key(WIN, false, false, false, false, true, 0);
-        assert!(up.replay_press, "Windows gets the whole press after all");
-        assert_eq!(up.open, None);
+        assert_eq!(m.on_key(WIN, true, false, false, false, true, 0), PASS);
+        assert_eq!(m.on_key(WIN, false, false, false, false, true, 0), PASS, "Windows gets the release and opens its menu");
     }
 
     #[test]
@@ -1525,8 +1476,8 @@ mod tests {
         let mut m = WinKeyMachine::default();
         m.on_key(WIN, true, false, false, true, true, 1000);
         // Let go on the lock screen, so the release never arrives. Then, much later:
-        assert_eq!(m.on_key(E, true, false, false, true, true, 90_000), KeyDecision::default());
-        assert_eq!(m.on_key(WIN, true, false, false, true, true, 91_000).swallow, true);
+        assert_eq!(m.on_key(VK_S, true, false, false, true, true, 90_000), PASS, "an s typed is an s");
+        m.on_key(WIN, true, false, false, true, true, 91_000);
         assert_eq!(m.on_key(WIN, false, false, false, true, true, 91_050).open, Some(Opened::Menu));
     }
 
@@ -1537,51 +1488,19 @@ mod tests {
         // Let go on the lock screen, a UAC prompt or Ctrl+Alt+Del: the release never arrives, but the switch is seen.
         m.forget_held_keys();
         for (vk, time) in [(E, 1200), (VK_L, 1300), (VK_S, 1400)] {
-            assert_eq!(m.on_key(vk, true, false, false, true, true, time), KeyDecision::default(), "typing {vk:#x} must not be a shortcut");
-            assert_eq!(m.on_key(vk, false, false, false, true, true, time + 50), KeyDecision::default());
+            assert_eq!(m.on_key(vk, true, false, false, true, true, time), PASS, "typing {vk:#x} must not be a shortcut");
+            assert_eq!(m.on_key(vk, false, false, false, true, true, time + 50), PASS);
         }
-    }
-
-    #[test]
-    fn the_l_release_after_start_plus_l_is_only_held_back_once() {
-        // The lock screen takes the release of L, so it never arrives.
-        let mut m = WinKeyMachine::default();
-        tap(&mut m, WIN, true);
-        assert!(tap(&mut m, VK_L, true).lock);
-        m.forget_held_keys();
-        assert_eq!(tap(&mut m, VK_L, true), KeyDecision::default(), "the next L is typed");
-        assert_eq!(tap(&mut m, VK_L, false), KeyDecision::default(), "and its release reaches the app");
-
-        // Even when the switch went unnoticed, a new press of L that goes through ends the old one.
-        let mut m = WinKeyMachine::default();
-        tap(&mut m, WIN, true);
-        assert!(tap(&mut m, VK_L, true).lock);
-        tap(&mut m, WIN, false);
-        assert_eq!(tap(&mut m, VK_L, true), KeyDecision::default());
-        assert_eq!(tap(&mut m, VK_L, false), KeyDecision::default());
-    }
-
-    #[test]
-    fn start_alone_and_start_shortcuts_still_work_after_a_switch() {
-        let mut m = WinKeyMachine::default();
-        tap(&mut m, WIN, true);
-        m.forget_held_keys();
-        assert!(tap(&mut m, WIN, true).swallow);
-        assert_eq!(tap(&mut m, WIN, false).open, Some(Opened::Menu), "Start alone opens the menu");
-        tap(&mut m, WIN, true);
-        let e = tap(&mut m, E, true);
-        assert_eq!(e.shortcut_key, Some(E), "Start + E still reaches Windows");
-        assert_eq!(tap(&mut m, E, false), KeyDecision::default());
-        assert_eq!(tap(&mut m, WIN, false), KeyDecision::default());
     }
 
     #[test]
     fn a_mouse_used_with_start_is_a_shortcut() {
         let mut m = WinKeyMachine::default();
-        assert!(!m.on_mouse(), "no Start key, nothing to do");
+        m.on_mouse();
         tap(&mut m, WIN, true);
-        assert!(m.on_mouse());
-        assert!(!m.on_mouse(), "only tell Windows once");
-        assert_eq!(tap(&mut m, WIN, false), KeyDecision::default());
+        m.on_mouse();
+        assert_eq!(tap(&mut m, WIN, false), PASS);
+        tap(&mut m, WIN, true);
+        assert_eq!(tap(&mut m, WIN, false).open, Some(Opened::Menu), "the next press alone opens the menu again");
     }
 }
