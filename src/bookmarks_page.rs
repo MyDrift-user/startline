@@ -68,6 +68,7 @@ pub fn draw_quick_actions(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
         policy.lock(ui, &["SearchChangeWindowsSettings"], |ui| switch_line(ui, tr("Change Windows settings from search"), tr("Wi-Fi, Bluetooth, dark mode, do not disturb, mute, the sound output, volume and the other switches and sliders, with how they're set now."), &mut menu.cfg.search_windows_settings, pal));
         policy.lock(ui, &["SearchPowerActions"], |ui| switch_line(ui, tr("Power actions"), tr("Lock, sleep, sign out, restart and shut down. Restart and shut down ask you to press again."), &mut menu.cfg.search_power_actions, pal));
         policy.lock(ui, &["SearchWindowsSettingsPages"], |ui| switch_line(ui, tr("Shortcuts to Windows settings and tools"), tr("Pages of Windows Settings by their name, and tools such as Task Manager."), &mut menu.cfg.search_settings_pages, pal));
+        policy.lock(ui, &["SearchPhoneNumbers"], |ui| switch_line(ui, tr("Call phone numbers"), tr("A phone number you type can be called on your phone, through Phone Link."), &mut menu.cfg.search_phone_numbers, pal));
         policy.lock(ui, &["SearchClipboardHistory"], |ui| switch_line(ui, tr("Clipboard history"), tr("Find what you copied by its words, from three letters on, and copy it again with Enter."), &mut menu.cfg.quick_clipboard, pal));
         if menu.cfg.quick_clipboard && menu.settings.get(QuickId::ClipboardHistory) == Value::On(false) {
             ui.horizontal(|ui| {
@@ -106,8 +107,7 @@ pub fn draw_bookmarks(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
                         let before = on;
                         ui.horizontal(|ui| {
                             ui.set_min_height(28.0);
-                            ui.label(RichText::new(profile.label()).size(13.5).color(pal.text));
-                            ui.label(RichText::new(crate::trn!(count, "{n} bookmark", "{n} bookmarks")).size(12.0).color(pal.sub));
+                            ui.label(RichText::new(profile.label()).size(13.5).color(pal.text)).on_hover_text(crate::trn!(count, "{n} bookmark", "{n} bookmarks"));
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| switch(ui, &mut on, pal));
                         });
                         if on != before {
@@ -122,8 +122,7 @@ pub fn draw_bookmarks(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
             });
         }
         ui.separator();
-        ui.label(RichText::new(tr("Your bookmarks")).size(13.5).color(pal.text));
-        ui.label(RichText::new(tr("Web addresses, files, folders and commands. Right-click a result in search to add it here.")).size(12.0).color(pal.sub));
+        ui.label(RichText::new(tr("Your bookmarks")).size(13.5).color(pal.text)).on_hover_text(tr("Web addresses, files, folders and commands. Right-click a result in search to add it here."));
         // The organization's come first, and stay.
         for mark in bookmarks_of(policy.added("/bookmarks")) {
             let picture = site_picture(menu, &ctx, &mark);

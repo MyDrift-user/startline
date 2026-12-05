@@ -578,6 +578,18 @@ pub fn shell_open(verb: &str, file: &str, args: &str) -> bool {
 }
 
 /// Opens in the background so a slow program can never freeze the menu.
+/// Whether an app on this PC, for this account, takes links of this kind, such as msteams: or tel:.
+pub fn has_protocol(scheme: &str) -> bool {
+    use windows::Win32::System::Registry::{HKEY, HKEY_CLASSES_ROOT, KEY_READ, RegCloseKey, RegOpenKeyExW};
+    let name = wide(scheme);
+    let mut key = HKEY::default();
+    let found = unsafe { RegOpenKeyExW(HKEY_CLASSES_ROOT, windows::core::PCWSTR(name.as_ptr()), None, KEY_READ, &mut key) }.is_ok();
+    if found {
+        let _ = unsafe { RegCloseKey(key) };
+    }
+    found
+}
+
 pub fn open_async(verb: &'static str, file: String, args: String) {
     std::thread::spawn(move || {
         com_init();

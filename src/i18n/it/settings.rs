@@ -211,7 +211,7 @@ pub const T: &[(&str, &str)] = &[
     ("Name of the web search", "Nome della ricerca sul Web"),
     ("Change Windows settings from search", "Modifica le impostazioni di Windows dalla ricerca"),
     ("Shortcuts to Windows settings and tools", "Collegamenti a impostazioni e strumenti di Windows"),
-    ("Keyboard hints under the results", "Suggerimenti da tastiera sotto i risultati"),
+    ("Keyboard hints on the results", "Suggerimenti da tastiera sui risultati"),
     ("Shift + Start still opens the Windows menu.", "Maiusc + tasto Windows apre ancora il menu di Windows."),
     ("Start + S opens this menu too", "Anche il tasto Windows + S apre questo menu"),
     ("Install updates automatically", "Installa automaticamente gli aggiornamenti"),

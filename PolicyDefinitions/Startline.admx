@@ -744,6 +744,32 @@
         <list id="Value" key="Software\Policies\Startline\Recommended\Sections" valuePrefix="" expandable="true"/>
       </elements>
     </policy>
+    <policy name="QuickActions" class="Both" displayName="$(string.P_QuickActions)" explainText="$(string.E_QuickActions)" presentation="$(presentation.P_QuickActions)" key="Software\Policies\Startline" valueName="QuickActions">
+      <parentCategory ref="StartMenu"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <delete/>
+      </disabledValue>
+      <elements>
+        <list id="Value" key="Software\Policies\Startline\QuickActions" valuePrefix="" expandable="true"/>
+      </elements>
+    </policy>
+    <policy name="Rec_QuickActions" class="Both" displayName="$(string.P_QuickActions)" explainText="$(string.R_QuickActions)" presentation="$(presentation.P_QuickActions)" key="Software\Policies\Startline\Recommended" valueName="QuickActions">
+      <parentCategory ref="Rec_StartMenu"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <delete/>
+      </disabledValue>
+      <elements>
+        <list id="Value" key="Software\Policies\Startline\Recommended\QuickActions" valuePrefix="" expandable="true"/>
+      </elements>
+    </policy>
     <policy name="CalendarPanel" class="Both" displayName="$(string.P_CalendarPanel)" explainText="$(string.E_CalendarPanel)" key="Software\Policies\Startline" valueName="CalendarPanel">
       <parentCategory ref="StartMenu"/>
       <supportedOn ref="SUPPORTED_Startline"/>
@@ -1613,6 +1639,26 @@
       </disabledValue>
     </policy>
     <policy name="Rec_SearchCurrencyRates" class="Both" displayName="$(string.P_SearchCurrencyRates)" explainText="$(string.R_SearchCurrencyRates)" key="Software\Policies\Startline\Recommended" valueName="SearchCurrencyRates">
+      <parentCategory ref="Rec_SearchResults"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="SearchPhoneNumbers" class="Both" displayName="$(string.P_SearchPhoneNumbers)" explainText="$(string.E_SearchPhoneNumbers)" key="Software\Policies\Startline" valueName="SearchPhoneNumbers">
+      <parentCategory ref="SearchResults"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="Rec_SearchPhoneNumbers" class="Both" displayName="$(string.P_SearchPhoneNumbers)" explainText="$(string.R_SearchPhoneNumbers)" key="Software\Policies\Startline\Recommended" valueName="SearchPhoneNumbers">
       <parentCategory ref="Rec_SearchResults"/>
       <supportedOn ref="SUPPORTED_Startline"/>
       <enabledValue>

@@ -219,7 +219,11 @@ START MENU
 Sections
     What the Start menu shows
     list: REG_DWORD 1, its items in a subkey of the same name
-    One per line, in the order they should appear: Pinned, Recent, Frequent, AllApps, Today, Mail. Any left out are hidden. Today is the day's events from the Microsoft 365 calendar and the Calendars policy; Mail is the unread mail of the Microsoft 365 inbox and needs M365Mail. Today and Mail show in the Windows 11 and Startline looks.
+    One per line, in the order they should appear: Pinned, Recent, Frequent, AllApps, Today, Mail, Actions. Any left out are hidden. Today is the day's events from the Microsoft 365 calendar and the Calendars policy; Mail is the unread mail of the Microsoft 365 inbox and needs M365Mail. Today and Mail show in the Windows 11 and Startline looks.
+QuickActions
+    Quick actions
+    list: REG_DWORD 1, its items in a subkey of the same name
+    The actions of the Quick actions section, one per line in their order: phone (Phone Link), mobile (Mobile devices in Settings), screenshot, clipboard (the clipboard history), emoji, cast, project, taskmgr (Task Manager), lock. Phone Link shows only where it's installed. The section itself is switched on with Sections.
 CalendarPanel
     Calendar beside the menu
     REG_DWORD, 1 on, 0 off
@@ -418,6 +422,10 @@ SearchCurrencyRates
     Currencies in the calculator
     REG_DWORD, 1 on, 0 off
     Converts between 30 currencies at the European Central Bank's reference rates, read from ecb.europa.eu once a currency is asked for, at most twice a day, and kept for offline use. Disabled, currencies aren't converted and Startline never contacts the bank. Needs SearchCalculator. On unless set.
+SearchPhoneNumbers
+    Call phone numbers from search
+    REG_DWORD, 1 on, 0 off
+    A phone number typed into search can be called with the phone connected through Phone Link. Only where Phone Link is installed.
 SearchClipboardHistory
     Clipboard history in search
     REG_DWORD, 1 on, 0 off
@@ -465,9 +473,9 @@ SearchShowTime
     Show how long a search took
     REG_DWORD, 1 on, 0 off
 SearchShowHints
-    Keyboard hints under the results
+    Keyboard hints on the results
     REG_DWORD, 1 on, 0 off
-    The line that says what Enter, Ctrl+Enter, Shift+Enter and Esc do.
+    The tooltip on each result that says what Enter, Ctrl+Enter, Shift+Enter and Esc do.
 
 GENERAL
 -------

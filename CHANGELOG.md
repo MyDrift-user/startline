@@ -11,12 +11,21 @@ The calculator is a real one now, with currencies and time zones; the menu can s
 - Calendars by their address under Settings > Start menu > Calendars: a published ICS calendar (https:// or webcal://, such as a Google or Outlook calendar's secret address or a list of holidays) or a CalDAV calendar, with a user name and password if it needs them. Repeating events, moved and cancelled ones and time zones are worked out. They show in Today and beside the menu, with or without Microsoft 365, are read every 15 minutes at most while a calendar shows, and work offline (#6)
 - The calendar beside the menu has a switch of its own, so the calendar can be in the menu only, and no longer leaves an empty gap under the last hours late in the day
 - Clicking where the Start or search button would be no longer opens Startline while a full-screen app, a video or a full-screen remote desktop covers the taskbar (#4)
+- A Quick actions section, off until you switch it on: Phone Link, Mobile devices, a screenshot, the clipboard history, emoji, cast, project, Task Manager and lock, one click each; Settings > Start menu picks which. Phone Link shows only where it is installed (#3)
+- Symbols beside results (the calculator, bookmarks without a site picture, settings) are plain, without a tinted box
 
 ### Search
 - The calculator understands far more: functions and constants such as sqrt(2) or sin(30°), number bases (255 to hex), exact big numbers, and conversions between hundreds of units with every prefix, such as 100 mph to km/h, 1 acre to m^2 or 60 W * 3 h to kWh
 - Currencies, such as 100 usd in chf, at the European Central Bank's daily rates for 30 currencies, read once a currency is asked for and kept for offline use. It has a switch of its own under the calculator
 - The time elsewhere: time in tokyo, or 15:00 new york in zurich
 - Dates such as today + 1 month - 2 days, in English, German and Italian
+- A phone number typed into search can be called on your phone through Phone Link, with a switch of its own (#3)
+- Only what a result was found by is picked out in its name: a word's start, a piece of two letters or more, or the initials. A web search, a question, a sum and a phone number no longer have stray letters marked (#5)
+- Bookmarks, people and mail no longer end up behind the web search after the Search page of Settings was opened while they were off; settings that ended up there move back once (#5)
+- "Nothing found" no longer flashes while file results are still coming (#5)
+- The regular expression switch in the search box is for the searches until the menu closes; whether searches are regular expressions at first stays a setting (#5)
+- What Enter, Ctrl+Enter and the other keys do is in each result's tooltip instead of a line in the footer, which now keeps your account and the buttons while you search; how long a search took is off at first (#5)
+- The Settings window opens on the screen and fits it, also on small screens; the descriptions of settings are in tooltips, as are the number of bookmarks per browser and how many files are ready to search (#5)
 
 ### AI
 - Questions for an AI, off until you turn it on under Settings > AI: start a search with `?` (or a keyword of your own), press Enter, and the answer fills the menu where the results were, as it arrives: text, lists, tables, code, links and pictures from the web. Edit the question and press Enter again for a follow-up in the same conversation; Esc goes back
@@ -28,7 +37,7 @@ The calculator is a real one now, with currencies and time zones; the menu can s
 - The Calendar switch now covers the panel beside the menu and the Today section; the Mail switch also covers the Unread mail section. Startline asks for no new permissions
 
 ### For IT departments
-- New policies: CalendarPanel, Calendars (an organization's calendars, shown to everyone or as a default), and SearchCurrencyRates; Sections takes Today and Mail
+- New policies: CalendarPanel, Calendars (an organization's calendars, shown to everyone or as a default), SearchCurrencyRates, QuickActions and SearchPhoneNumbers; Sections takes Today, Mail and Actions
 - AI policies: AiAssistant, AiKeyword, AiAskRow, AiProfiles (an organization's profiles), AiDefaultProfile, AiApiKey, AiOwnProfiles (keep people to the organization's profiles), AiWebSearch and AiProviders
 
 ## 0.0.2

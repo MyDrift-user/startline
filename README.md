@@ -97,6 +97,9 @@ Two sections, off until you switch them on under **Settings > Start menu**, plac
 
 **Calendars by their address**, under **Settings > Start menu > Calendars**, with or without Microsoft 365: a published ICS calendar (`https://` or `webcal://`, such as a Google or Outlook calendar's secret address or a list of holidays) or a CalDAV calendar, which serves its events as one file (Radicale and most servers at their calendar's address, Nextcloud with `?export` at its end), with a user name and password if it needs them. Repeating events, moved and cancelled ones and time zones are worked out by the [icalendar](https://github.com/hoodie/icalendar-rs) and [rrule](https://github.com/fmeringdal/rust-rrule) crates. They show in Today and beside the menu, are read at most every 15 minutes while a calendar shows, and are kept encrypted for your Windows account so they show at once and offline. The password is kept encrypted the same way. The calendar beside the menu has its own switch there, for those who'd rather have the calendar in the menu only.
 
+### 📱 Quick actions and your phone
+An optional **Quick actions** section (Settings > Start menu) puts one click on Phone Link, Mobile devices, a screenshot, the clipboard history, emoji, cast, project, Task Manager and lock; you pick which. Phone Link shows only where it's installed. A phone number typed into search, such as `044 123 45 67`, can be called on your phone through Phone Link. Organizations choose the actions with **QuickActions** and the calls with **SearchPhoneNumbers**.
+
 ### 💬 Ask an AI
 Off until you turn it on under **Settings > AI**. Start a search with `?` (the keyword is yours to change) and press Enter: the question goes to the AI profile in use, and the answer fills the menu where the results were, as it arrives, with formatting, tables, code, links and pictures. Change the question and press Enter again for a follow-up in the same conversation; Esc goes back. An optional **Ask** row at the end of ordinary results asks about any search when clicked.
 - Profiles for **Anthropic** (Claude Haiku 5.5 at first; Sonnet 5.5 and Opus 5.5 to pick), **OpenAI**, **OpenRouter** and any **OpenAI-compatible** endpoint, such as Ollama, LM Studio or Azure OpenAI. API keys are kept encrypted for your Windows account. Where the provider searches the web itself (Anthropic's web search tool, OpenAI's web search, OpenRouter's web plugin), a profile can let it, so links and pictures are real; otherwise the model is told to use only addresses it's sure of
@@ -244,6 +247,7 @@ src/
   providers.rs, quick.rs, calc.rs, rates.rs   where results come from, and the quick actions: calculator (fend, jiff) with its exchange rates, clipboard, sound outputs
   today.rs, calendars.rs  the Today and Unread mail sections, and calendars subscribed to by their address (icalendar, rrule)
   ai.rs, ai_view.rs, ai_page.rs   questions for an AI: profiles and providers, the answer page in WebView2 (wry, ammonia), and its Settings page
+  shortcuts.rs            the Quick actions section, and phone numbers to call
   bookmarks.rs, bookmarks_page.rs, favicons.rs, sqlite.rs   bookmarks: the browsers' (Firefox's through Windows's own SQLite) with their sites' icons, and your own
   media.rs, now_playing.rs   what's playing, through Windows's media controls, and its card
   mica.rs                 Mica, painted from the desktop picture
