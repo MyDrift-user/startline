@@ -174,6 +174,12 @@ pub struct Menu {
     pub(crate) m365: Option<Arc<crate::m365::Session>>,
     pub(crate) m365_ui: crate::m365::page::M365Ui,
     pub(crate) calendar: crate::m365::panel::Calendar,
+    /// Calendars subscribed to by their address.
+    pub(crate) calendars: crate::calendars::Calendars,
+    /// The unread mail, for the menu's Unread mail section.
+    pub(crate) inbox: crate::today::Inbox,
+    /// A calendar being added in Settings.
+    pub(crate) calendar_draft: Option<crate::calendars::Draft>,
     /// Whether the Teams app takes msteams: links, so chats and meetings open in it.
     pub(crate) teams_installed: bool,
     /// What's playing, while the setting is on.
@@ -313,6 +319,9 @@ impl Menu {
             m365: None,
             m365_ui: crate::m365::page::M365Ui::default(),
             calendar: crate::m365::panel::Calendar::default(),
+            calendars: Default::default(),
+            inbox: Default::default(),
+            calendar_draft: None,
             teams_installed: crate::m365::teams_installed(),
             media: crate::media::Media::start(ctx.clone()),
             bookmark_ui: Default::default(),
@@ -359,6 +368,34 @@ impl Menu {
             menu.calendar.demo();
             let me = crate::m365::graph::Me { id: "demo".into(), name: "Alex Wilber".into(), mail: "alex@contoso.com".into() }; // i18n-ignore: an example account for pictures
             menu.m365_ui.show_demo(me);
+            if menu.options.demo_today {
+                // The Today and Mail sections, with a subscribed calendar beside Microsoft 365.
+                use crate::config::{Section, SectionKind};
+                menu.cfg.m365_mail = true;
+                menu.cfg.seen_welcome = true;
+                // Right under the pinned apps, as someone who wants them would put them.
+                menu.cfg.sections.retain(|s| !matches!(s.kind, SectionKind::Today | SectionKind::Mail));
+                let at = menu.cfg.sections.iter().position(|s| s.kind == SectionKind::Pinned).map_or(0, |p| p + 1);
+                menu.cfg.sections.insert(at, Section { kind: SectionKind::Today, visible: true });
+                menu.cfg.sections.insert(at, Section { kind: SectionKind::Mail, visible: true });
+                menu.cfg.calendars = vec!["Holidays|https://example.com/holidays.ics".into()]; // i18n-ignore: an example calendar for pictures
+                let today = crate::m365::calendar::Day::today();
+                let holiday = crate::m365::calendar::Event {
+                    id: String::new(),
+                    subject: crate::i18n::tr("Company holiday party").into(),
+                    start: crate::m365::calendar::When { day: today, minute: 17 * 60 },
+                    end: crate::m365::calendar::When { day: today, minute: 19 * 60 },
+                    all_day: false,
+                    location: crate::i18n::tr("Rooftop").into(),
+                    web_link: String::new(),
+                    join_url: String::new(),
+                    answer: crate::m365::calendar::Answer::None,
+                    organizer: true,
+                    cancelled: false,
+                };
+                menu.calendars.show(vec![holiday]);
+                menu.inbox.demo();
+            }
             menu.shared.set_placement(styles::placement_of(&menu.cfg, menu.system_look, false));
         }
         if menu.options.demo_media && menu.is_shot() {
@@ -465,7 +502,7 @@ impl Menu {
 
     /// A sum for the calculator, such as 12*7+3, whose * isn't a file name wildcard.
     fn is_sum(&self) -> bool {
-        self.cfg.quick_calculator && self.cfg.shows(Category::Actions) && crate::calc::answer(&self.query).is_some()
+        self.cfg.quick_calculator && self.cfg.shows(Category::Actions) && crate::calc::answer(&self.query, self.cfg.quick_currency).is_some()
     }
 
     /// Regex mode, which only counts while its switch is there to turn it off again, unless a policy fixes it on.
@@ -865,6 +902,7 @@ impl Menu {
         self.confirm = None;
         self.focus_search = true;
         self.calendar.opened();
+        self.inbox.opened();
         self.settings.refresh();
         self.refresh_recent();
     }
@@ -1232,6 +1270,7 @@ impl eframe::App for Menu {
             }
         }
         self.keep_m365(ctx);
+        self.keep_today(ctx);
         self.poll_providers();
         let picked = self.picked.lock().unwrap().take();
         match picked {

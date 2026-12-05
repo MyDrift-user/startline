@@ -167,7 +167,7 @@ fn color(text: &str) -> Option<[u8; 3]> {
 }
 
 fn sections_of(items: &[String]) -> Vec<Section> {
-    let known = [("pinned", SectionKind::Pinned), ("recent", SectionKind::Recent), ("frequent", SectionKind::Frequent), ("allapps", SectionKind::AllApps)];
+    let known = [("pinned", SectionKind::Pinned), ("recent", SectionKind::Recent), ("frequent", SectionKind::Frequent), ("allapps", SectionKind::AllApps), ("today", SectionKind::Today), ("mail", SectionKind::Mail)];
     let mut sections: Vec<Section> = Vec::new();
     for item in items {
         let wanted = item.trim().to_lowercase();
@@ -213,6 +213,7 @@ fn list_mut<'a>(cfg: &'a mut Config, field: &str) -> Option<&'a mut Vec<String>>
         "/exclude" => Some(&mut cfg.exclude),
         "/excluded_exts" => Some(&mut cfg.excluded_exts),
         "/skip_patterns" => Some(&mut cfg.skip_patterns),
+        "/calendars" => Some(&mut cfg.calendars),
         _ => None,
     }
 }
@@ -356,8 +357,9 @@ impl Parsed {
                         .filter(|i| !i.is_empty())
                         .map(|i| match policy.field {
                             "/excluded_exts" => file_type(i),
-                            // a regular expression's own % and \ mean something; a bookmark's parts are filled in one by one
-                            "/skip_patterns" | "/bookmarks" => i.to_string(),
+                            // a regular expression's own % and \ mean something; a bookmark's parts are filled in one by one;
+                            // a calendar's address can hold a % of its own
+                            "/skip_patterns" | "/bookmarks" | "/calendars" => i.to_string(),
                             _ => expand(i),
                         })
                         .collect();

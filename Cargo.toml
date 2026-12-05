@@ -19,6 +19,14 @@ ed25519-dalek = { version = "3", default-features = false }
 sha2 = "0.11"
 eframe = { version = "0.37.0", default-features = false, features = ["glow", "default_fonts", "clipboard"] }
 egui = "0.37.0"
+# The calculator: expressions, units with their prefixes, number bases and currencies.
+fend-core = "1.5.9"
+# Calendars people subscribe to (ICS, CalDAV), with their repeating events and time zones.
+icalendar = { version = "0.17.17", features = ["recurrence"] }
+# The date type icalendar and its rrule crate hand their events over in.
+chrono = "0.4"
+# Dates and time zones in the calculator, and days and times for the calendars.
+jiff = "1.1.0"
 memchr = "2.8.3"
 png = "0.18.1"
 rayon = "1.12.0"

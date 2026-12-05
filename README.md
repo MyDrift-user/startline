@@ -59,7 +59,7 @@ Type what you want and act on it from the result: "dark mode", "volume 40", "lou
 
 ### 🧮 Quick actions
 Each one has its own switch under **Settings > Search > Quick actions**:
-- **Calculator** (off at first): sums like `12 * (3 + 4)` or `15% of 80`, conversions of length, weight, temperature, volume, data sizes and time like `5 km in mi`, `70 f to c` or `2 gib in mb`, and dates like `today + 30 days`. No currencies, nothing online. Enter copies the result
+- **Calculator** (off at first): sums like `12 * (3 + 4)`, `15% of 80` or `sqrt(2)`, number bases like `255 to hex`, conversions between hundreds of units with their prefixes like `5 km in mi`, `70 f to c`, `100 mph to km/h` or `60 W * 3 h to kWh` (by [fend](https://github.com/printfn/fend)), dates like `today + 1 month` and the time elsewhere like `time in tokyo` or `15:00 new york in zurich` (by [jiff](https://github.com/BurntSushi/jiff) and its time zone database). **Currencies** like `100 usd in chf` use the European Central Bank's daily rates for 30 currencies, read from ecb.europa.eu once a currency is asked for and kept for offline use; they have a switch of their own. Enter copies the result
 - **Clipboard history** (off at first): what you copied, found by its words from three letters on, from Windows's own clipboard history when it's switched on in Windows. Enter copies it again. Start a search with "clipboard" to see more of it
 - **Windows settings** and their pages by name in your language, and **power actions**: lock, sleep, sign out, restart and shut down, where restart and shut down ask you to press again. These were in search before and stay on
 
@@ -82,13 +82,20 @@ On at first, under **Settings > Start menu**, where the cover can be switched of
 
 ### 📅 Microsoft 365, if you want it
 Off until you turn it on. Sign in with a work or school account on the **Microsoft 365** page of Settings, through Windows's own account sign-in, and switch on what you'd like:
-- **Calendar** beside the menu in the Windows 11 and Startline looks: today's timeline with the time now, all-day events on top, the day before and after, **Join** for online meetings, Accept, Tentative and Decline for invitations, and new events. The last copy shows at once and offline
+- **Calendar** beside the menu in the Windows 11 and Startline looks: today's timeline with the time now, all-day events on top, the day before and after, **Join** for online meetings, Accept, Tentative and Decline for invitations, and new events. The last copy shows at once and offline. The menu's **Today** section shows the same day as a list
 - **People** in search: colleagues from your organization, with Enter starting a Teams chat and buttons to call or mail them
-- **Mail** in search, by subject, opening in Outlook on the web
+- **Mail** in search, by subject, opening in Outlook on the web, and the newest unread messages in the menu's **Unread mail** section
 
 Startline asks Microsoft only for what's switched on, keeps only which account it is (Windows keeps the sign-in), and talks to nothing but Microsoft's sign-in and Microsoft Graph. Signing out forgets all of it. Where people may not approve apps themselves, an administrator approves Startline once, and organizations can use their own app registration (see **Microsoft 365 for admins** below).
 
 <img src="assets/screenshots/calendar.png" width="420" alt="Today's calendar beside the Windows 11 look">&nbsp;<img src="assets/screenshots/people.png" width="420" alt="Searching for Sam: colleagues with chat, call and mail buttons">
+
+### 🗓️ Today and your mail in the menu
+Two sections, off until you switch them on under **Settings > Start menu**, placed and ordered like the others, in the Windows 11 and Startline looks:
+- **Today**: the day's events as a list, all-day ones first, with **Join** for Teams, Zoom, Meet and Webex meetings. From your Microsoft 365 calendar and from any calendar you subscribe to
+- **Unread mail**: the newest unread messages of your Microsoft 365 inbox, opening in Outlook on the web
+
+**Calendars by their address**, under **Settings > Start menu > Calendars**, with or without Microsoft 365: a published ICS calendar (`https://` or `webcal://`, such as a Google or Outlook calendar's secret address or a list of holidays) or a CalDAV calendar, which serves its events as one file (Radicale and most servers at their calendar's address, Nextcloud with `?export` at its end), with a user name and password if it needs them. Repeating events, moved and cancelled ones and time zones are worked out by the [icalendar](https://github.com/hoodie/icalendar-rs) and [rrule](https://github.com/fmeringdal/rust-rrule) crates. They show in Today and beside the menu, are read at most every 15 minutes while a calendar shows, and are kept encrypted for your Windows account so they show at once and offline. The password is kept encrypted the same way. The calendar beside the menu has its own switch there, for those who'd rather have the calendar in the menu only.
 
 ### 🎨 Make it yours
 - Five looks: Windows 11, Windows 10, Windows 7, Windows XP, or Startline's own, which you can place anywhere on screen
@@ -113,6 +120,8 @@ Startline asks Microsoft only for what's switched on, keeps only which account i
 Every setting can be fixed, or given as a default people can change, by **Group Policy** or straight in the Registry (`Software\Policies\Startline` and its `Recommended` subkey, under HKLM or HKCU), for computers or users. ADMX templates come with ADML in English, German and Italian. Pins and their sections, the layout and size, what the menu shows, how search behaves and whether updates install by themselves can all be deployed this way, without copying `start2.bin` around. Fixed settings show greyed out with "Managed by your organization", and running copies pick up changes within a minute. [`PolicyDefinitions/README.txt`](PolicyDefinitions/README.txt) lists every value.
 
 **What it reads from disks.** Startline reads only the names, sizes and dates of files and folders, never what's in them. Out of the box it indexes the PC's own drives; network and USB drives are off. Reading runs in Windows's background mode, one folder at a time on hard disks, and waits while a full-screen app is in front and for the first ten minutes on battery. Disks in a USB enclosure count as USB drives. After the first run it trusts its saved index and Windows's change notices, and reads a drive again only when the search places change, Windows loses track, or the index is more than a day old. Network shares, when switched on, are read at most once a day while the PC is idle, at most 20 folders a second, with no watch on the server. The policies **SearchLocalDrives**, **SearchNetworkDrives** and **SearchUsbDrives** turn each kind on or off.
+
+**Calendars and currencies for admins.** **Calendars** gives an organization's calendars by their address (`Name|Address`), shown to everyone or as a default, **CalendarPanel** switches the panel beside the menu, and **Sections** takes `Today` and `Mail`. The calculator's currencies contact only ecb.europa.eu, and only once a currency is asked for; **SearchCurrencyRates** turns them off.
 
 **Microsoft 365 for admins.** The account and each part have a policy: **M365Account**, **M365Calendar**, **M365People** and **M365Mail**, all off unless set. Startline asks for the delegated Graph permissions User.Read, plus User.ReadBasic.All for people, Calendars.ReadWrite for the calendar and Mail.ReadBasic for mail, only for what's on.
 - *Approving Startline.* Where people may not approve apps themselves, Startline tells them so and copies a link for you. As an administrator, open `https://login.microsoftonline.com/<tenant>/adminconsent?client_id=<client ID>`, or approve Startline under Enterprise applications in the Entra admin center.
@@ -224,7 +233,8 @@ src/
   index.rs, scope.rs      the file index and where it looks
   apps.rs, icons.rs       installed apps and their icons
   intent.rs, settings.rs, actions.rs   settings you can change from a search
-  providers.rs, quick.rs, calc.rs   where results come from, and the quick actions: calculator, clipboard, sound outputs
+  providers.rs, quick.rs, calc.rs, rates.rs   where results come from, and the quick actions: calculator (fend, jiff) with its exchange rates, clipboard, sound outputs
+  today.rs, calendars.rs  the Today and Unread mail sections, and calendars subscribed to by their address (icalendar, rrule)
   bookmarks.rs, bookmarks_page.rs, favicons.rs, sqlite.rs   bookmarks: the browsers' (Firefox's through Windows's own SQLite) with their sites' icons, and your own
   media.rs, now_playing.rs   what's playing, through Windows's media controls, and its card
   mica.rs                 Mica, painted from the desktop picture

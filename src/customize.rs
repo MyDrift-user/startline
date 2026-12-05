@@ -492,8 +492,10 @@ impl Preset {
     }
 
     pub fn apply(self, cfg: &mut Config) {
+        // Today and Mail aren't part of a look: they stay where and as the person had them.
+        let kept: Vec<Section> = cfg.sections.iter().filter(|s| matches!(s.kind, SectionKind::Today | SectionKind::Mail)).cloned().collect();
         let sections = |recent: bool| {
-            [(SectionKind::Pinned, true), (SectionKind::Recent, recent), (SectionKind::Frequent, false), (SectionKind::AllApps, false)].into_iter().map(|(kind, visible)| Section { kind, visible }).collect::<Vec<_>>()
+            [(SectionKind::Pinned, true), (SectionKind::Recent, recent), (SectionKind::Frequent, false), (SectionKind::AllApps, false)].into_iter().map(|(kind, visible)| Section { kind, visible }).chain(kept.iter().cloned()).collect::<Vec<_>>()
         };
         match self {
             Preset::Windows11 => {
@@ -541,7 +543,10 @@ fn start_menu(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
         heading(ui, tr("What it shows"), pal);
         policy.lock(ui, &["Sections"], |ui| card(ui, pal, |ui| { // i18n-ignore: policy name
             drag_rows(ui, Id::unique("start-sections"), &mut menu.cfg.sections, 34.0, pal, |ui, section: &mut Section| {
-                ui.label(RichText::new(section.kind.label()).size(13.5).color(pal.text));
+                let label = ui.label(RichText::new(section.kind.label()).size(13.5).color(pal.text));
+                if !section.kind.about().is_empty() {
+                    label.on_hover_text(section.kind.about());
+                }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     switch(ui, &mut section.visible, pal);
                 });
@@ -564,6 +569,7 @@ fn start_menu(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
             let on = menu.cfg.media_controls;
             policy.lock(ui, &["MediaCovers"], |ui| ui.add_enabled_ui(on, |ui| switch_row(ui, tr("Show the cover"), tr("The album or video picture beside it."), &mut menu.cfg.media_cover, pal)));
         });
+        calendars_card(menu, ui, pal);
     }, |menu, ui| {
         if pal.style != Experience::Startline {
             heading(ui, tr("Where it opens"), pal);
@@ -586,6 +592,94 @@ fn start_menu(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
             policy.lock(ui, &["Width"], |ui| slider(ui, tr("Width"), "", &mut menu.cfg.width, 420.0..=1200.0, pal)); // i18n-ignore: policy name
             policy.lock(ui, &["Height"], |ui| slider(ui, tr("Height"), "", &mut menu.cfg.height, 420.0..=1100.0, pal)); // i18n-ignore: policy name
         });
+    });
+}
+
+/// The calendar panel, and the calendars subscribed to by their address, for the panel and the Today section.
+fn calendars_card(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
+    let policy = menu.policy.clone();
+    heading(ui, tr("Calendars"), pal);
+    card(ui, pal, |ui| {
+        let panel = policy.lock(ui, &["CalendarPanel"], |ui| row_with_room(ui, tr("Calendar beside the menu"), "", ui.available_width() - 70.0, pal, |ui| switch(ui, &mut menu.cfg.calendar_panel, pal)));
+        panel.on_hover_text(tr("A day's timeline beside the menu, in the Windows 11 and Startline looks."));
+        ui.separator();
+        let managed: Vec<String> = policy.added("/calendars").to_vec();
+        let mut remove = None;
+        for (at, line) in menu.cfg.calendars.iter().enumerate() {
+            let Some(feed) = crate::calendars::feed_of(line) else { continue };
+            let theirs = managed.iter().any(|m| m.eq_ignore_ascii_case(line));
+            let problem = menu.calendars.problem(&feed.url);
+            ui.horizontal(|ui| {
+                ui.set_min_height(30.0);
+                let (glyph, color) = match (&problem, theirs) {
+                    (Some(_), _) => ('\u{E7BA}', Color32::from_rgb(222, 120, 96)),
+                    (None, true) => ('\u{E72E}', pal.sub),
+                    (None, false) => ('\u{E787}', pal.sub),
+                };
+                let mark = ui.label(RichText::new(glyph.to_string()).font(icon_font(12.0)).color(color));
+                if let Some(problem) = &problem {
+                    mark.on_hover_text(problem);
+                } else if theirs {
+                    mark.on_hover_text(tr("Set by your organization"));
+                }
+                ui.label(RichText::new(&feed.name).size(13.5).color(pal.text)).on_hover_text(&feed.url);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if !theirs && ui.small_button(RichText::new('\u{E74D}'.to_string()).font(icon_font(12.0))).on_hover_text(tr("Remove")).clicked() {
+                        remove = Some(at);
+                    }
+                    ui.add(Label::new(RichText::new(&feed.url).size(12.0).color(pal.sub)).truncate()).on_hover_text(&feed.url);
+                });
+            });
+        }
+        if let Some(at) = remove {
+            if let Some(feed) = crate::calendars::feed_of(&menu.cfg.calendars.remove(at)) {
+                crate::calendars::set_password(&feed.url, "");
+            }
+        }
+        let mut close = false;
+        match menu.calendar_draft.as_mut() {
+            None => {
+                if pill_button(ui, tr("Add a calendar"), pal, false).on_hover_text(tr("An ICS address (https:// or webcal://), such as a published calendar or a list of holidays, or a CalDAV calendar. For Nextcloud, add ?export at the end of its address.")).clicked() {
+                    menu.calendar_draft = Some(Default::default());
+                }
+            }
+            Some(draft) => {
+                let field = |ui: &mut Ui, label: &str, text: &mut String, tip: &str, secret: bool| {
+                    ui.horizontal(|ui| {
+                        let name = ui.add_sized([110.0, 24.0], Label::new(RichText::new(label).size(13.0).color(pal.text)));
+                        if !tip.is_empty() {
+                            name.on_hover_text(tip);
+                        }
+                        text_box(ui, None, TextEdit::singleline(text).password(secret).desired_width(ui.available_width()));
+                    });
+                };
+                Frame::NONE.fill(mix(pal.surface, pal.bg, 0.3)).corner_radius(pal.radius.min(6)).inner_margin(8.0).show(ui, |ui| {
+                    field(ui, tr("Name"), &mut draft.name, tr("Shown with its events"), false);
+                    field(ui, tr("Address"), &mut draft.url, tr("An ICS address (https:// or webcal://), such as a published calendar or a list of holidays, or a CalDAV calendar. For Nextcloud, add ?export at the end of its address."), false);
+                    field(ui, tr("User name"), &mut draft.user, tr("If it asks for one"), false);
+                    field(ui, tr("Password"), &mut draft.password, "", true);
+                    ui.horizontal(|ui| {
+                        let feed = draft.feed();
+                        if ui.add_enabled(feed.is_some(), Button::new(tr("Add"))).clicked() {
+                            if let Some(feed) = feed {
+                                crate::calendars::set_password(&feed.url, if feed.user.is_empty() { "" } else { &draft.password });
+                                let line = crate::calendars::line_of(&feed);
+                                menu.cfg.calendars.retain(|l| crate::calendars::feed_of(l).is_none_or(|f| f.url != feed.url));
+                                menu.cfg.calendars.push(line);
+                                menu.calendars.read_again();
+                                close = true;
+                            }
+                        }
+                        if ui.button(tr("Cancel")).clicked() {
+                            close = true;
+                        }
+                    });
+                });
+            }
+        }
+        if close {
+            menu.calendar_draft = None;
+        }
     });
 }
 

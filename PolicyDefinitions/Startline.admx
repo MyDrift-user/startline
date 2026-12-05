@@ -738,6 +738,52 @@
         <list id="Value" key="Software\Policies\Startline\Recommended\Sections" valuePrefix="" expandable="true"/>
       </elements>
     </policy>
+    <policy name="CalendarPanel" class="Both" displayName="$(string.P_CalendarPanel)" explainText="$(string.E_CalendarPanel)" key="Software\Policies\Startline" valueName="CalendarPanel">
+      <parentCategory ref="StartMenu"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="Rec_CalendarPanel" class="Both" displayName="$(string.P_CalendarPanel)" explainText="$(string.R_CalendarPanel)" key="Software\Policies\Startline\Recommended" valueName="CalendarPanel">
+      <parentCategory ref="Rec_StartMenu"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="Calendars" class="Both" displayName="$(string.P_Calendars)" explainText="$(string.E_Calendars)" presentation="$(presentation.P_Calendars)" key="Software\Policies\Startline" valueName="Calendars">
+      <parentCategory ref="StartMenu"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <delete/>
+      </disabledValue>
+      <elements>
+        <list id="Value" key="Software\Policies\Startline\Calendars" valuePrefix="" expandable="true"/>
+      </elements>
+    </policy>
+    <policy name="Rec_Calendars" class="Both" displayName="$(string.P_Calendars)" explainText="$(string.R_Calendars)" presentation="$(presentation.P_Calendars)" key="Software\Policies\Startline\Recommended" valueName="Calendars">
+      <parentCategory ref="Rec_StartMenu"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <delete/>
+      </disabledValue>
+      <elements>
+        <list id="Value" key="Software\Policies\Startline\Recommended\Calendars" valuePrefix="" expandable="true"/>
+      </elements>
+    </policy>
     <policy name="RecentCount" class="Both" displayName="$(string.P_RecentCount)" explainText="$(string.E_RecentCount)" presentation="$(presentation.P_RecentCount)" key="Software\Policies\Startline">
       <parentCategory ref="StartMenu"/>
       <supportedOn ref="SUPPORTED_Startline"/>
@@ -1541,6 +1587,26 @@
       </disabledValue>
     </policy>
     <policy name="Rec_SearchCalculator" class="Both" displayName="$(string.P_SearchCalculator)" explainText="$(string.R_SearchCalculator)" key="Software\Policies\Startline\Recommended" valueName="SearchCalculator">
+      <parentCategory ref="Rec_SearchResults"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="SearchCurrencyRates" class="Both" displayName="$(string.P_SearchCurrencyRates)" explainText="$(string.E_SearchCurrencyRates)" key="Software\Policies\Startline" valueName="SearchCurrencyRates">
+      <parentCategory ref="SearchResults"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="Rec_SearchCurrencyRates" class="Both" displayName="$(string.P_SearchCurrencyRates)" explainText="$(string.R_SearchCurrencyRates)" key="Software\Policies\Startline\Recommended" valueName="SearchCurrencyRates">
       <parentCategory ref="Rec_SearchResults"/>
       <supportedOn ref="SUPPORTED_Startline"/>
       <enabledValue>

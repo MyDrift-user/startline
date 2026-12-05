@@ -42,11 +42,13 @@ pub struct Calendar {
     cache_read: bool,
     zone: String,
     scrolled: bool,
+    /// Today's events, whatever day the panel shows, for the menu's Today section.
+    pub today: Option<Cached>,
 }
 
 impl Default for Calendar {
     fn default() -> Self {
-        Calendar { day: Day::today(), shown: None, loading: false, problem: None, answered: Arc::default(), done: Arc::default(), last_read: None, form: None, cache_read: false, zone: String::new(), scrolled: false }
+        Calendar { day: Day::today(), shown: None, loading: false, problem: None, answered: Arc::default(), done: Arc::default(), last_read: None, form: None, cache_read: false, zone: String::new(), scrolled: false, today: None }
     }
 }
 
@@ -100,6 +102,7 @@ impl Calendar {
         ];
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
         self.shown = Some(Cached { day, fetched: now, events });
+        self.today = self.shown.clone();
         self.cache_read = true;
         self.last_read = Some(Instant::now());
     }
@@ -131,6 +134,9 @@ impl Calendar {
         if !self.cache_read {
             self.cache_read = true;
             if let Some(cached) = calendar::load_cache(&session.store.calendar_file()) {
+                if cached.day == Day::today() {
+                    self.today = Some(cached.clone());
+                }
                 if cached.day == self.day {
                     self.shown = Some(cached);
                 }
@@ -145,6 +151,7 @@ impl Calendar {
                         let cached = Cached { day, fetched: now, events };
                         if day == Day::today() {
                             calendar::save_cache(&session.store.calendar_file(), &cached);
+                            self.today = Some(cached.clone());
                         }
                         self.shown = Some(cached);
                         self.problem = None;
@@ -242,7 +249,8 @@ impl Menu {
             x -= size.x + 2.0;
             glyph_button(ui, Rect::from_min_size(pos2(x, header.top() + 4.0), size), glyph, tip, pal.text, pal)
         };
-        let new_event = button(ui, '\u{E710}', tr("New event"));
+        // New events go to the Microsoft 365 calendar; subscribed calendars are only read.
+        let new_event = session.is_some() && super::feature_on(&self.cfg, super::Feature::Calendar) && button(ui, '\u{E710}', tr("New event"));
         let next = button(ui, '\u{E76C}', tr("Next day"));
         let back_today = day != today && button(ui, '\u{E8D1}', tr("Back to today"));
         let previous = button(ui, '\u{E76B}', tr("Previous day"));
@@ -301,7 +309,9 @@ impl Menu {
             self.calendar.act(session, ui.ctx(), move |s| calendar::create(&*s.graph, &title, start, end, &zone));
         }
 
-        let events: Vec<Event> = self.calendar.shown.as_ref().filter(|c| c.day == day).map(|c| c.events.clone()).unwrap_or_default();
+        let mut events: Vec<Event> = self.calendar.shown.as_ref().filter(|c| c.day == day).map(|c| c.events.clone()).unwrap_or_default();
+        events.extend(self.calendars.on(day));
+        events.sort_by_key(|e| (!e.all_day, e.start, e.end));
         let mut intents: Vec<Intent> = Vec::new();
         let mut answers: Vec<(String, Answer)> = Vec::new();
         let teams = self.teams_installed;
@@ -331,7 +341,8 @@ impl Menu {
             self.calendar.scrolled = true;
             let first = calendar::place(&events, day).first().map(|p| p.top);
             let focus = if day == today { now_minute.saturating_sub(60) } else { first.unwrap_or(8 * 60).saturating_sub(30) };
-            Some(focus as f32 / 60.0 * HOUR)
+            // Late in the day there's less than a screen left: the end of the day sits at the bottom, not above a gap.
+            Some((focus as f32 / 60.0 * HOUR).min((HOUR * 24.0 - timeline.height()).max(0.0)))
         };
         let mut child = ui.new_child(UiBuilder::new().max_rect(timeline).layout(Layout::top_down(Align::Min)));
         child.set_clip_rect(timeline);

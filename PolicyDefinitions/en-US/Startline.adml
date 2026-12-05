@@ -169,10 +169,24 @@ Enabled sets it to the value below, and people can't change it. Disabled or Not 
 
 A default people can change: Enabled sets it to the value below until they change it themselves. Disabled or Not configured leaves Startline's own default.</string>
       <string id="P_Sections">What the Start menu shows</string>
-      <string id="E_Sections">One per line, in the order they should appear: Pinned, Recent, Frequent, AllApps. Any left out are hidden.
+      <string id="E_Sections">One per line, in the order they should appear: Pinned, Recent, Frequent, AllApps, Today, Mail. Any left out are hidden. Today is the day's events from the Microsoft 365 calendar and the Calendars policy; Mail is the unread mail of the Microsoft 365 inbox and needs M365Mail. Today and Mail show in the Windows 11 and Startline looks.
 
 Enabled sets it to the value below, and people can't change it. Disabled or Not configured leaves it to them.</string>
-      <string id="R_Sections">One per line, in the order they should appear: Pinned, Recent, Frequent, AllApps. Any left out are hidden.
+      <string id="R_Sections">One per line, in the order they should appear: Pinned, Recent, Frequent, AllApps, Today, Mail. Any left out are hidden. Today is the day's events from the Microsoft 365 calendar and the Calendars policy; Mail is the unread mail of the Microsoft 365 inbox and needs M365Mail. Today and Mail show in the Windows 11 and Startline looks.
+
+A default people can change: Enabled sets it to the value below until they change it themselves. Disabled or Not configured leaves Startline's own default.</string>
+      <string id="P_CalendarPanel">Calendar beside the menu</string>
+      <string id="E_CalendarPanel">A day's timeline in a panel beside the menu, in the Windows 11 and Startline looks, with the Microsoft 365 calendar and the subscribed calendars. Shown only while there's a calendar. On unless set.
+
+Enabled turns this on and Disabled turns it off, and people can't change it. Not configured leaves it to them.</string>
+      <string id="R_CalendarPanel">A day's timeline in a panel beside the menu, in the Windows 11 and Startline looks, with the Microsoft 365 calendar and the subscribed calendars. Shown only while there's a calendar. On unless set.
+
+A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
+      <string id="P_Calendars">Calendars</string>
+      <string id="E_Calendars">One per line: Name|Address or Name|Address|User name. The address of a calendar file (https:// or webcal://, such as a published ICS calendar or a list of holidays) or of a CalDAV calendar that serves its events as one file. Read at most every 15 minutes while a calendar is shown, and kept encrypted for offline use. Passwords can't be given by policy. As a fixed setting they're shown to everyone and can't be removed; as a default they're the calendars people start with.
+
+Enabled adds the items below to people's own, and they can't remove them. They can still add more. Disabled or Not configured leaves it to them.</string>
+      <string id="R_Calendars">One per line: Name|Address or Name|Address|User name. The address of a calendar file (https:// or webcal://, such as a published ICS calendar or a list of holidays) or of a CalDAV calendar that serves its events as one file. Read at most every 15 minutes while a calendar is shown, and kept encrypted for offline use. Passwords can't be given by policy. As a fixed setting they're shown to everyone and can't be removed; as a default they're the calendars people start with.
 
 A default people can change: Enabled sets it to the value below until they change it themselves. Disabled or Not configured leaves Startline's own default.</string>
       <string id="P_RecentCount">Number of recent files</string>
@@ -425,10 +439,17 @@ Enabled turns this on and Disabled turns it off, and people can't change it. Not
 
 A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
       <string id="P_SearchCalculator">Calculator in search</string>
-      <string id="E_SearchCalculator">Sums, conversions of length, weight, temperature, volume, data sizes and time, and dates such as today + 30 days, worked out on the PC. Enter copies the result. Off unless set.
+      <string id="E_SearchCalculator">Sums with functions and constants, number bases, conversions between hundreds of units with their prefixes, dates such as today + 30 days and the time in other time zones, worked out on the PC. Enter copies the result. Off unless set.
 
 Enabled turns this on and Disabled turns it off, and people can't change it. Not configured leaves it to them.</string>
-      <string id="R_SearchCalculator">Sums, conversions of length, weight, temperature, volume, data sizes and time, and dates such as today + 30 days, worked out on the PC. Enter copies the result. Off unless set.
+      <string id="R_SearchCalculator">Sums with functions and constants, number bases, conversions between hundreds of units with their prefixes, dates such as today + 30 days and the time in other time zones, worked out on the PC. Enter copies the result. Off unless set.
+
+A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
+      <string id="P_SearchCurrencyRates">Currencies in the calculator</string>
+      <string id="E_SearchCurrencyRates">Converts between 30 currencies at the European Central Bank's reference rates, read from ecb.europa.eu once a currency is asked for, at most twice a day, and kept for offline use. Disabled, currencies aren't converted and Startline never contacts the bank. Needs SearchCalculator. On unless set.
+
+Enabled turns this on and Disabled turns it off, and people can't change it. Not configured leaves it to them.</string>
+      <string id="R_SearchCurrencyRates">Converts between 30 currencies at the European Central Bank's reference rates, read from ecb.europa.eu once a currency is asked for, at most twice a day, and kept for offline use. Disabled, currencies aren't converted and Startline never contacts the bank. Needs SearchCalculator. On unless set.
 
 A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
       <string id="P_SearchClipboardHistory">Clipboard history in search</string>
@@ -539,11 +560,11 @@ Enabled turns this on and Disabled turns it off, and people can't change it. Not
       <string id="R_M365Account">Lets people sign in with a work or school account, for their calendar and to find people and mail. Disabled, no one can sign in and Startline never contacts Microsoft. Off unless set.
 
 A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
-      <string id="P_M365Calendar">Calendar beside the menu</string>
-      <string id="E_M365Calendar">Today's calendar in a panel beside the menu, in the Windows 11 and Startline looks. Asks for Calendars.ReadWrite. Off unless set.
+      <string id="P_M365Calendar">Calendar</string>
+      <string id="E_M365Calendar">The person's calendar in the panel beside the menu (CalendarPanel) and in the menu's Today section, with Join, answers to invitations and new events. Asks for Calendars.ReadWrite. Off unless set.
 
 Enabled turns this on and Disabled turns it off, and people can't change it. Not configured leaves it to them.</string>
-      <string id="R_M365Calendar">Today's calendar in a panel beside the menu, in the Windows 11 and Startline looks. Asks for Calendars.ReadWrite. Off unless set.
+      <string id="R_M365Calendar">The person's calendar in the panel beside the menu (CalendarPanel) and in the menu's Today section, with Join, answers to invitations and new events. Asks for Calendars.ReadWrite. Off unless set.
 
 A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
       <string id="P_M365People">People in search</string>
@@ -553,11 +574,11 @@ Enabled turns this on and Disabled turns it off, and people can't change it. Not
       <string id="R_M365People">Colleagues in search, to chat with in Teams, call or mail. Asks for User.ReadBasic.All. Off unless set.
 
 A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
-      <string id="P_M365Mail">Mail in search</string>
-      <string id="E_M365Mail">The person's mail in search, by subject. Asks for Mail.ReadBasic. Off unless set.
+      <string id="P_M365Mail">Mail</string>
+      <string id="E_M365Mail">The person's mail in search, by subject, and their newest unread mail in the menu's Unread mail section. Asks for Mail.ReadBasic. Off unless set.
 
 Enabled turns this on and Disabled turns it off, and people can't change it. Not configured leaves it to them.</string>
-      <string id="R_M365Mail">The person's mail in search, by subject. Asks for Mail.ReadBasic. Off unless set.
+      <string id="R_M365Mail">The person's mail in search, by subject, and their newest unread mail in the menu's Unread mail section. Asks for Mail.ReadBasic. Off unless set.
 
 A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
       <string id="P_M365ClientId">App registration (client ID)</string>
@@ -697,6 +718,9 @@ Enabled applies the ticks below. Disabled or Not configured allows everything.</
       </presentation>
       <presentation id="P_Sections">
         <listBox refId="Value">What the Start menu shows:</listBox>
+      </presentation>
+      <presentation id="P_Calendars">
+        <listBox refId="Value">Calendars:</listBox>
       </presentation>
       <presentation id="P_RecentCount">
         <decimalTextBox refId="Value" defaultValue="6">Number of recent files:</decimalTextBox>

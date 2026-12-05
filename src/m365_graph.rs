@@ -168,6 +168,12 @@ pub fn mail_path(query: &str) -> String {
     format!("/me/messages?$search={}&$top=5&$select=subject,from,receivedDateTime,webLink", crate::search::percent_encode(&search))
 }
 
+/// The newest unread messages in the inbox. Graph wants what it sorts by in the filter first.
+pub fn unread_path(top: usize) -> String {
+    let filter = crate::search::percent_encode("receivedDateTime ge 1900-01-01T00:00:00Z and isRead eq false"); // i18n-ignore: Graph filter syntax
+    format!("/me/mailFolders/inbox/messages?$filter={filter}&$orderby=receivedDateTime%20desc&$top={top}&$select=subject,from,receivedDateTime,webLink")
+}
+
 pub fn parse_mail(json: &str) -> Vec<Message> {
     let value: Value = serde_json::from_str(json).unwrap_or(Value::Null);
     value["value"]

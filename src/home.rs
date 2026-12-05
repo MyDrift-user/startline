@@ -305,7 +305,8 @@ impl Menu {
             self.draw_welcome(ui, pal);
         }
         for section in self.cfg.sections.clone() {
-            if !section.visible {
+            // Today and Mail stay out of sight until there's a calendar, or Microsoft 365 mail, to show.
+            if !section.visible || !crate::today::section_ready(self, section.kind) {
                 continue;
             }
             match section.kind {
@@ -316,6 +317,8 @@ impl Menu {
                     section_title(ui, tr("All apps"), pal);
                     self.draw_app_list(ui, pal);
                 }
+                SectionKind::Today => self.draw_today(ui, pal),
+                SectionKind::Mail => self.draw_mail(ui, pal),
             }
             ui.add_space(8.0);
         }

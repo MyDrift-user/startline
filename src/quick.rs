@@ -42,6 +42,9 @@ pub struct Quick {
     /// The calculator's row, then the helper's.
     calc: Option<Row>,
     found: Vec<Row>,
+    /// The search the calculator last saw, to work out again when exchange rates arrive.
+    asked: Option<(String, bool)>,
+    rates_seen: u64,
 }
 
 impl Quick {
@@ -49,6 +52,7 @@ impl Quick {
         let (tx, rx) = mpsc::channel::<Job>();
         let done: Arc<Mutex<Option<(u64, Vec<Row>)>>> = Arc::default();
         let slot = done.clone();
+        let ctx_for_rates = ctx.clone();
         let _ = std::thread::Builder::new().name("quick".into()).spawn(move || {
             crate::platform::com_init();
             let mut clips: Option<(Instant, Vec<Clip>)> = None;
@@ -95,7 +99,8 @@ impl Quick {
                 }
             }
         });
-        Quick { tx, generation: 0, done, calc: None, found: Vec::new() }
+        crate::rates::wake_with(&ctx_for_rates);
+        Quick { tx, generation: 0, done, calc: None, found: Vec::new(), asked: None, rates_seen: crate::rates::generation() }
     }
 
     /// Makes another sound output the one Windows plays on.
@@ -111,7 +116,8 @@ impl Provider for Quick {
 
     fn ask(&mut self, ask: &Ask) {
         let shown = ask.cfg.shows(Category::Actions);
-        self.calc = (shown && ask.cfg.quick_calculator).then(|| calc_row(ask.query)).flatten();
+        self.asked = (shown && ask.cfg.quick_calculator).then(|| (ask.query.to_string(), ask.cfg.quick_currency));
+        self.calc = self.asked.as_ref().and_then(|(query, currency)| calc_row(query, *currency));
         self.generation += 1;
         let outputs = shown && ask.cfg.search_windows_settings && ask.policy.allows_row(&RowKind::Output(String::new()));
         let clipboard = shown && ask.cfg.quick_clipboard;
@@ -125,10 +131,20 @@ impl Provider for Quick {
     fn clear(&mut self) {
         self.generation += 1;
         self.calc = None;
+        self.asked = None;
         self.found.clear();
     }
 
     fn poll(&mut self) -> bool {
+        // Exchange rates arrived: a currency asked for before can be answered now.
+        let rates = crate::rates::generation();
+        if rates != self.rates_seen {
+            self.rates_seen = rates;
+            if let Some((query, currency)) = &self.asked {
+                self.calc = calc_row(query, *currency);
+                return true;
+            }
+        }
         match self.done.lock().unwrap().take() {
             Some((generation, rows)) if generation == self.generation => {
                 self.found = rows;
@@ -149,12 +165,12 @@ impl Provider for Quick {
 }
 
 /// The calculator's answer as a row: Enter copies it.
-pub fn calc_row(query: &str) -> Option<Row> {
-    let answer = crate::calc::answer(query)?;
+pub fn calc_row(query: &str, currency: bool) -> Option<Row> {
+    let answer = crate::calc::answer(query, currency)?;
     Some(Row {
         category: Category::Actions,
         name: answer.shown,
-        detail: crate::trf!("{kind}, Enter copies the result", kind = tr(answer.kind)),
+        detail: crate::trf!("{kind}, Enter copies the result", kind = answer.kind),
         icon: Icon::Glyph('\u{E8EF}'),
         kind: RowKind::Copy(answer.copy),
         path: None,
@@ -366,9 +382,9 @@ mod tests {
 
     #[test]
     fn the_calculator_row_copies_its_answer() {
-        let row = calc_row("12 * 3").unwrap();
+        let row = calc_row("12 * 3", false).unwrap();
         assert_eq!(row.name, "= 36");
         assert_eq!(row.kind, RowKind::Copy("36".into()));
-        assert!(calc_row("budget 2026").is_none());
+        assert!(calc_row("budget 2026", false).is_none());
     }
 }

@@ -70,7 +70,7 @@ pub enum HAnchor { Left, Center, Right, FollowStart }
 pub enum VAnchor { Bottom, Middle, Top }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Debug)]
-pub enum SectionKind { Pinned, Recent, Frequent, AllApps }
+pub enum SectionKind { Pinned, Recent, Frequent, AllApps, Today, Mail }
 
 impl SectionKind {
     pub fn label(self) -> &'static str {
@@ -79,6 +79,17 @@ impl SectionKind {
             SectionKind::Recent => tr("Recent files"),
             SectionKind::Frequent => tr("Most used"),
             SectionKind::AllApps => tr("All apps"),
+            SectionKind::Today => tr("Today"),
+            SectionKind::Mail => tr("Unread mail"),
+        }
+    }
+
+    /// What it needs, for the settings to say where it isn't plain.
+    pub fn about(self) -> &'static str {
+        match self {
+            SectionKind::Today => tr("Today's events from your Microsoft 365 calendar and the calendars you subscribe to, with Join for online meetings."),
+            SectionKind::Mail => tr("The newest unread messages in your Microsoft 365 inbox. Needs Mail on the Microsoft 365 page."),
+            _ => "",
         }
     }
 }
@@ -254,6 +265,8 @@ pub struct Config {
     pub search_power_actions: bool,
     /// Sums, unit conversions and dates worked out in search.
     pub quick_calculator: bool,
+    /// Currencies in the calculator, at the European Central Bank's daily rates.
+    pub quick_currency: bool,
     /// Windows' clipboard history in search, when it's switched on in Windows.
     pub quick_clipboard: bool,
     /// Bookmarks in search: the person's own, an administrator's, and the browsers'.
@@ -270,12 +283,16 @@ pub struct Config {
 
     // Microsoft 365: an optional work or school account, off until the person or an administrator turns it on.
     pub m365: bool,
-    /// Today's calendar in a panel beside the menu.
+    /// The Microsoft 365 calendar, in the Today section and the panel beside the menu.
     pub m365_calendar: bool,
     /// Colleagues in search, to chat with, call or mail.
     pub m365_people: bool,
-    /// Mail in search, by subject.
+    /// Mail in search, by subject, and unread mail in the menu's Unread mail section.
     pub m365_mail: bool,
+    /// The calendar panel beside the menu, in the Windows 11 and Startline looks.
+    pub calendar_panel: bool,
+    /// Calendars subscribed to by their address, as "Name|Address" or "Name|Address|User name".
+    pub calendars: Vec<String>,
     /// An organization's own app registration; empty uses the one built in.
     pub m365_client_id: String,
     /// Only accounts of this tenant may sign in; empty lets any work or school account.
@@ -351,6 +368,8 @@ impl Default for Config {
                 Section { kind: SectionKind::Recent, visible: true },
                 Section { kind: SectionKind::Frequent, visible: false },
                 Section { kind: SectionKind::AllApps, visible: false },
+                Section { kind: SectionKind::Today, visible: false },
+                Section { kind: SectionKind::Mail, visible: false },
             ],
             groups: vec![PinGroup { name: "Pinned".into(), pins: Vec::new() }],  // i18n-ignore: the first section's saved name
             pins_seeded: false,
@@ -384,6 +403,7 @@ impl Default for Config {
             best_match: true,
             search_power_actions: true,
             quick_calculator: false,
+            quick_currency: true,
             quick_clipboard: false,
             bookmarks_search: false,
             bookmarks_browsers: true,
@@ -396,6 +416,8 @@ impl Default for Config {
             m365_calendar: false,
             m365_people: false,
             m365_mail: false,
+            calendar_panel: true,
+            calendars: Vec::new(),
             m365_client_id: String::new(),
             m365_tenant: String::new(),
             m365_account_id: String::new(),
@@ -574,6 +596,16 @@ mod tests {
         assert_eq!(cfg.sections.len(), 2);
         assert_eq!(cfg.sections[1].kind, SectionKind::Recent);
         assert_eq!(cfg.groups[0].pins[0].name, "Notes");
+    }
+
+    #[test]
+    fn today_and_mail_come_to_older_files_switched_off() {
+        let mut old = Config::parse(br#"{"version": 4, "sections": [{"kind": "Recent", "visible": true}, {"kind": "Pinned", "visible": true}]}"#).unwrap();
+        old.repair();
+        let kinds: Vec<(SectionKind, bool)> = old.sections.iter().map(|s| (s.kind, s.visible)).collect();
+        assert_eq!(kinds[..2], [(SectionKind::Recent, true), (SectionKind::Pinned, true)], "the person's order stays");
+        assert!(kinds.contains(&(SectionKind::Today, false)) && kinds.contains(&(SectionKind::Mail, false)));
+        assert!(old.calendar_panel && old.quick_currency && old.calendars.is_empty());
     }
 
     #[test]
