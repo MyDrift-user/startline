@@ -108,6 +108,8 @@ pub enum RowKind {
     Clip(String),
     /// A sound output, by Windows' id for it: Enter plays everything there.
     Output(String),
+    /// A question for the AI: Enter or a click sends it.
+    Ask(String),
 }
 
 #[derive(Clone, Debug, PartialEq)]

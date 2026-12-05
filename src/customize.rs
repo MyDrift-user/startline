@@ -21,17 +21,19 @@ pub enum Tab {
     Search,
     General,
     Microsoft365,
+    Ai,
     About,
 }
 
 impl Tab {
-    const ALL: [(Tab, &'static str, char); 7] = [
+    const ALL: [(Tab, &'static str, char); 8] = [
         (Tab::Appearance, tx("Appearance"), '\u{E790}'),
         (Tab::StartMenu, tx("Start menu"), '\u{E8FC}'),
         (Tab::Pins, tx("Pinned apps"), '\u{E718}'),
         (Tab::Search, tx("Search"), '\u{E721}'),
         (Tab::General, tx("General"), '\u{E713}'),
         (Tab::Microsoft365, tx("Microsoft 365"), '\u{E753}'),
+        (Tab::Ai, tx("AI"), '\u{E99A}'),
         (Tab::About, tx("About & updates"), '\u{E946}'),
     ];
 
@@ -150,6 +152,7 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, tab: Tab) {
                     Tab::Search => crate::search_page::draw(menu, ui, pal),
                     Tab::General => general(menu, ui, pal),
                     Tab::Microsoft365 => crate::m365::page::draw(menu, ui, pal),
+                    Tab::Ai => crate::ai_page::draw(menu, ui, pal),
                     Tab::About => about(menu, ui, pal),
                 }
             });

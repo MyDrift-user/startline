@@ -25,6 +25,9 @@ fend-core = "1.5.9"
 icalendar = { version = "0.17.17", features = ["recurrence"] }
 # The date type icalendar and its rrule crate hand their events over in.
 chrono = "0.4"
+# AI answers: shown by WebView2, with the model's HTML sanitized first.
+wry = { version = "0.58.2", default-features = false }
+ammonia = "4.2.6"
 # Dates and time zones in the calculator, and days and times for the calendars.
 jiff = "1.1.0"
 memchr = "2.8.3"

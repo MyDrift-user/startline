@@ -17,6 +17,7 @@
       <string id="Cat_SearchBox">Search box</string>
       <string id="Cat_General">General</string>
       <string id="Cat_Microsoft365">Microsoft 365</string>
+      <string id="Cat_Ai">AI</string>
       <string id="Cat_Updates">Updates</string>
       <string id="Cat_Limits">What people can do</string>
       <string id="P_Experience">Look</string>
@@ -595,6 +596,56 @@ Enabled sets it to the value below, and people can't change it. Disabled or Not 
       <string id="R_M365TenantId">The tenant ID or domain, such as contoso.onmicrosoft.com. Only accounts of this tenant can sign in. Not set, any work or school account can.
 
 A default people can change: Enabled sets it to the value below until they change it themselves. Disabled or Not configured leaves Startline's own default.</string>
+      <string id="P_AiAssistant">Questions for an AI</string>
+      <string id="E_AiAssistant">A search that starts with the AI keyword is a question for the AI profile in use, sent only when the person presses Enter or clicks Ask, and answered in place of the results. Disabled, the feature is gone and Startline never contacts an AI provider. Off unless set.
+
+Enabled turns this on and Disabled turns it off, and people can't change it. Not configured leaves it to them.</string>
+      <string id="R_AiAssistant">A search that starts with the AI keyword is a question for the AI profile in use, sent only when the person presses Enter or clicks Ask, and answered in place of the results. Disabled, the feature is gone and Startline never contacts an AI provider. Off unless set.
+
+A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
+      <string id="P_AiKeyword">AI keyword</string>
+      <string id="E_AiKeyword">What a search starts with to be a question for the AI, such as ? or ai:.
+
+Enabled sets it to the value below, and people can't change it. Disabled or Not configured leaves it to them.</string>
+      <string id="R_AiKeyword">What a search starts with to be a question for the AI, such as ? or ai:.
+
+A default people can change: Enabled sets it to the value below until they change it themselves. Disabled or Not configured leaves Startline's own default.</string>
+      <string id="P_AiAskRow">Ask row under the results</string>
+      <string id="E_AiAskRow">Every search gets a row at the end of its results that asks the AI about it, when clicked. Nothing is sent before that. Off unless set.
+
+Enabled turns this on and Disabled turns it off, and people can't change it. Not configured leaves it to them.</string>
+      <string id="R_AiAskRow">Every search gets a row at the end of its results that asks the AI about it, when clicked. Nothing is sent before that. Off unless set.
+
+A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
+      <string id="P_AiProfiles">AI profiles</string>
+      <string id="E_AiProfiles">One per line: Name|Provider|Model or Name|Provider|Model|Address|web. Provider is anthropic, openai, openrouter or compatible (any OpenAI-compatible endpoint, such as Ollama, LM Studio or Azure OpenAI, whose address it then needs, such as http://localhost:11434/v1). An empty Model takes the provider's quick one. web lets the provider search the web for real links and pictures. As a fixed setting they're shown to everyone and can't be removed; as a default they're the profiles people start with.
+
+Enabled adds the items below to people's own, and they can't remove them. They can still add more. Disabled or Not configured leaves it to them.</string>
+      <string id="R_AiProfiles">One per line: Name|Provider|Model or Name|Provider|Model|Address|web. Provider is anthropic, openai, openrouter or compatible (any OpenAI-compatible endpoint, such as Ollama, LM Studio or Azure OpenAI, whose address it then needs, such as http://localhost:11434/v1). An empty Model takes the provider's quick one. web lets the provider search the web for real links and pictures. As a fixed setting they're shown to everyone and can't be removed; as a default they're the profiles people start with.
+
+A default people can change: Enabled sets it to the value below until they change it themselves. Disabled or Not configured leaves Startline's own default.</string>
+      <string id="P_AiDefaultProfile">AI profile in use</string>
+      <string id="E_AiDefaultProfile">The name of the profile questions go to. Not set or not found, the first one.
+
+Enabled sets it to the value below, and people can't change it. Disabled or Not configured leaves it to them.</string>
+      <string id="R_AiDefaultProfile">The name of the profile questions go to. Not set or not found, the first one.
+
+A default people can change: Enabled sets it to the value below until they change it themselves. Disabled or Not configured leaves Startline's own default.</string>
+      <string id="P_AiApiKey">API key for the organization's profiles</string>
+      <string id="E_AiApiKey">Used by the profiles of the AiProfiles policy that have no key of their own. Anyone who can read the policy's place in the Registry can read it: prefer a key with a spending limit, or a gateway of the organization's own.
+
+Enabled sets it to the value below, and people can't change it. Disabled or Not configured leaves it to them.</string>
+      <string id="R_AiApiKey">Used by the profiles of the AiProfiles policy that have no key of their own. Anyone who can read the policy's place in the Registry can read it: prefer a key with a spending limit, or a gateway of the organization's own.
+
+A default people can change: Enabled sets it to the value below until they change it themselves. Disabled or Not configured leaves Startline's own default.</string>
+      <string id="P_AiOwnProfiles">People's own AI profiles</string>
+      <string id="E_AiOwnProfiles">Disabled, only the profiles of the AiProfiles policy can be used, and people can't add their own: the organization fixes the providers, addresses and models.
+
+Enabled turns this on and Disabled turns it off, and people can't change it. Not configured leaves it to them.</string>
+      <string id="P_AiWebSearch">Web search by the AI</string>
+      <string id="E_AiWebSearch">Disabled, no profile lets its provider search the web; answers only have links and pictures the model knows.
+
+Enabled turns this on and Disabled turns it off, and people can't change it. Not configured leaves it to them.</string>
       <string id="P_AutomaticUpdates">Install updates automatically</string>
       <string id="E_AutomaticUpdates">Startline installs new versions by itself, restarting while its menu is closed. On an install for the whole PC, the Startline Updater task installs them as SYSTEM within the hour. Disabled leaves updates to the person, or on an install for the whole PC, to the administrator.
 
@@ -650,6 +701,10 @@ Enabled turns this on and Disabled turns it off, and people can't change it. Not
 A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
       <string id="P_SearchWindowsSettings">Windows settings search can change</string>
       <string id="E_SearchWindowsSettings">Unticked settings are removed from search.
+
+Enabled applies the ticks below. Disabled or Not configured allows everything.</string>
+      <string id="P_AiProviders">AI providers people can use</string>
+      <string id="E_AiProviders">Unticked providers can't be used, in any profile.
 
 Enabled applies the ticks below. Disabled or Not configured allows everything.</string>
       <string id="P_Commands">Commands people can use</string>
@@ -809,6 +864,27 @@ Enabled applies the ticks below. Disabled or Not configured allows everything.</
           <defaultValue></defaultValue>
         </textBox>
       </presentation>
+      <presentation id="P_AiKeyword">
+        <textBox refId="Value">
+          <label>AI keyword:</label>
+          <defaultValue>?</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="P_AiProfiles">
+        <listBox refId="Value">AI profiles:</listBox>
+      </presentation>
+      <presentation id="P_AiDefaultProfile">
+        <textBox refId="Value">
+          <label>AI profile in use:</label>
+          <defaultValue></defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="P_AiApiKey">
+        <textBox refId="Value">
+          <label>API key for the organization's profiles:</label>
+          <defaultValue></defaultValue>
+        </textBox>
+      </presentation>
       <presentation id="P_SearchWindowsSettings">
         <checkBox refId="Setting_Wifi" defaultChecked="true">Wi-Fi</checkBox>
         <checkBox refId="Setting_Bluetooth" defaultChecked="true">Bluetooth</checkBox>
@@ -854,6 +930,12 @@ Enabled applies the ticks below. Disabled or Not configured allows everything.</
         <checkBox refId="Setting_ScreenTimeout" defaultChecked="true">Screen off after</checkBox>
         <checkBox refId="Setting_SleepTimeout" defaultChecked="true">Sleep after</checkBox>
         <checkBox refId="Setting_PowerMode" defaultChecked="true">Power mode</checkBox>
+      </presentation>
+      <presentation id="P_AiProviders">
+        <checkBox refId="AiProvider_Anthropic" defaultChecked="true">Anthropic</checkBox>
+        <checkBox refId="AiProvider_OpenAI" defaultChecked="true">OpenAI</checkBox>
+        <checkBox refId="AiProvider_OpenRouter" defaultChecked="true">OpenRouter</checkBox>
+        <checkBox refId="AiProvider_Compatible" defaultChecked="true">OpenAI-compatible</checkBox>
       </presentation>
       <presentation id="P_Commands">
         <checkBox refId="Command_Lock" defaultChecked="true">Lock screen</checkBox>

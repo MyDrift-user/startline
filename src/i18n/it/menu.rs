@@ -231,6 +231,8 @@ pub const T: &[(&str, &str)] = &[
     ("Remove from bookmarks", "Rimuovi dai segnalibri"),
     ("Add to bookmarks", "Aggiungi ai segnalibri"),
     ("Enter copies the result, Esc clears", "Invio copia il risultato, Esc cancella"),
+    ("Enter asks a follow-up, Esc goes back", "Invio fa una domanda successiva, Esc torna indietro"),
+    ("Enter asks, Esc clears", "Invio chiede, Esc cancella"),
     ("Enter plays sound there, Esc clears", "Invio riproduce l'audio lì, Esc cancella"),
     ("Enter opens the bookmark, right-click for more, Esc clears", "Invio apre il segnalibro, clic destro per altro, Esc cancella"),
     ("Next", "Brano successivo"),

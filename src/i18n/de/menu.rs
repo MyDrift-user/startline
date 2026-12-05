@@ -231,6 +231,8 @@ pub const T: &[(&str, &str)] = &[
     ("Remove from bookmarks", "Aus den Lesezeichen entfernen"),
     ("Add to bookmarks", "Zu den Lesezeichen hinzufügen"),
     ("Enter copies the result, Esc clears", "Eingabetaste kopiert das Ergebnis, Esc leert"),
+    ("Enter asks a follow-up, Esc goes back", "Eingabetaste stellt eine Folgefrage, Esc geht zurück"),
+    ("Enter asks, Esc clears", "Eingabetaste fragt, Esc leert"),
     ("Enter plays sound there, Esc clears", "Eingabetaste gibt den Ton dort aus, Esc leert"),
     ("Enter opens the bookmark, right-click for more, Esc clears", "Eingabetaste öffnet das Lesezeichen, Rechtsklick für mehr, Esc leert"),
     ("Next", "Nächster Titel"),

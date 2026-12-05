@@ -40,6 +40,9 @@ mod system;
 mod taskbar;
 mod today;
 mod ui;
+mod ai;
+mod ai_page;
+mod ai_view;
 mod update;
 mod widgets;
 

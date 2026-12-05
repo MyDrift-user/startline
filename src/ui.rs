@@ -1,6 +1,7 @@
 //! The menu's state and behaviour: what happens on a key press, a search or a choice.
 
 use crate::Options;
+use crate::i18n::tr;
 use crate::actions::{self, Do};
 use crate::apps::App;
 use crate::config::{Category, Config, PRESETS, Pin, Target};
@@ -57,6 +58,8 @@ pub enum Intent {
     CopyClip(String),
     /// Plays sound on this output from now on.
     UseOutput(String),
+    /// Sends a question to the AI, or a follow-up in the conversation shown.
+    Ask(String),
     AddBookmark { name: String, target: Target },
     /// Opens one of the person's own bookmarks in Settings, to change it.
     EditBookmark(usize),
@@ -180,6 +183,14 @@ pub struct Menu {
     pub(crate) inbox: crate::today::Inbox,
     /// A calendar being added in Settings.
     pub(crate) calendar_draft: Option<crate::calendars::Draft>,
+    /// The conversation with the AI shown in place of the results, and where it's shown.
+    pub(crate) ai: Option<crate::ai::Chat>,
+    pub(crate) ai_view: crate::ai_view::View,
+    pub(crate) ai_area: Option<Rect>,
+    /// Where the answer was last frame, which the menu leaves unpainted.
+    pub(crate) ai_hole: Option<Rect>,
+    pub(crate) ai_draft: Option<crate::ai_page::Draft>,
+    egui_ctx: Context,
     /// Whether the Teams app takes msteams: links, so chats and meetings open in it.
     pub(crate) teams_installed: bool,
     /// What's playing, while the setting is on.
@@ -322,6 +333,12 @@ impl Menu {
             calendars: Default::default(),
             inbox: Default::default(),
             calendar_draft: None,
+            ai: None,
+            ai_view: Default::default(),
+            ai_area: None,
+            ai_hole: None,
+            ai_draft: None,
+            egui_ctx: ctx.clone(),
             teams_installed: crate::m365::teams_installed(),
             media: crate::media::Media::start(ctx.clone()),
             bookmark_ui: Default::default(),
@@ -445,6 +462,10 @@ impl Menu {
         self.tokens = matching::tokens(&self.query);
         self.selected = None;
         self.nav_by_keys = false;
+        // Leaving the question ends the conversation: the answer goes, and anything still arriving stops.
+        if self.ai_question().is_none() {
+            self.ai = None;
+        }
         if self.query.trim().is_empty() {
             self.subject.clear();
             self.file_filter = FileFilter::default();
@@ -462,6 +483,14 @@ impl Menu {
 
     /// Tells the providers about the search, every one of them or only those of one kind, and lists what they have.
     pub(crate) fn ask_providers(&mut self, only: Option<Category>) {
+        // A question for the AI is nobody else's business: not the files', nor Microsoft 365's.
+        if self.ai_question().is_some() {
+            for provider in self.providers.each_mut() {
+                provider.clear();
+            }
+            self.assemble_rows();
+            return;
+        }
         let started = Instant::now();
         let filter = FileFilter { regex: self.regex_on(), ..self.file_filter.clone() };
         let ask = Ask { query: &self.query, tokens: &self.tokens, cfg: &self.cfg, policy: &self.policy, filter: &filter, m365: self.m365.as_ref() };
@@ -497,7 +526,7 @@ impl Menu {
 
     /// Whether the search is after files only: a file type button, a typed type, the search language or regex mode.
     pub(crate) fn filtering(&self) -> bool {
-        !self.file_filter.is_empty() || !self.typed_filters().is_empty() || self.regex_on() || (crate::index::uses_file_syntax(&self.query) && !self.is_sum())
+        self.ai_question().is_none() && (!self.file_filter.is_empty() || !self.typed_filters().is_empty() || self.regex_on() || (crate::index::uses_file_syntax(&self.query) && !self.is_sum()))
     }
 
     /// A sum for the calculator, such as 12*7+3, whose * isn't a file name wildcard.
@@ -571,6 +600,95 @@ impl Menu {
     }
 
     pub(crate) fn assemble_rows(&mut self) {
+        if let Some(question) = self.ai_question() {
+            self.best_at = None;
+            self.rows = self.ask_row(&question).into_iter().collect();
+            return;
+        }
+        self.assemble_search_rows();
+        // Ask the AI about any search, at the end, only when clicked.
+        if crate::ai::enabled(&self.cfg, &self.policy) && self.cfg.ai_ask_row && !self.query.trim().is_empty() && crate::ai::active(&self.cfg, &self.policy).is_some() {
+            let question = self.query.trim().to_string();
+            self.rows.extend(self.ask_row(&question));
+        }
+    }
+
+    /// The question after the AI keyword, when the search is one and the feature is on.
+    pub(crate) fn ai_question(&self) -> Option<String> {
+        if !crate::ai::enabled(&self.cfg, &self.policy) {
+            return None;
+        }
+        let keyword = self.cfg.ai_keyword.trim();
+        let rest = self.query.trim_start().strip_prefix(keyword).filter(|_| !keyword.is_empty())?;
+        Some(rest.trim().to_string())
+    }
+
+    /// The row that sends a question, or leads to Settings without a profile to send it to.
+    fn ask_row(&self, question: &str) -> Option<Row> {
+        let Some(profile) = crate::ai::active(&self.cfg, &self.policy) else {
+            return Some(Row { category: Category::Actions, name: tr("Set up an AI profile").into(), detail: tr("Settings > AI").into(), icon: Icon::Glyph('\u{E99A}'), kind: RowKind::Run(Do::Customize), path: None });
+        };
+        let name = if question.is_empty() { crate::trf!("Ask {profile}", profile = profile.name) } else { question.to_string() };
+        let detail = if question.is_empty() { tr("Type a question after the keyword").to_string() } else { crate::trf!("Ask {profile}, Enter sends it", profile = profile.name) };
+        Some(Row { category: Category::Actions, name, detail, icon: Icon::Glyph('\u{E99A}'), kind: RowKind::Ask(question.to_string()), path: None })
+    }
+
+    /// Sends a question, as a follow-up when a conversation is shown, and shows the answer as it arrives.
+    fn ask_ai(&mut self, question: String) {
+        let question = question.trim().to_string();
+        let Some(profile) = crate::ai::active(&self.cfg, &self.policy).filter(|_| !question.is_empty()) else { return };
+        // From the row under ordinary results: the search becomes the question, so Esc leads back the same way.
+        if self.ai_question().is_none() {
+            self.query = format!("{} {question}", self.cfg.ai_keyword.trim());
+            self.query_changed();
+        }
+        if self.ai.as_ref().is_some_and(|chat| chat.question == question && !chat.live.lock().unwrap().done) {
+            return;
+        }
+        // A follow-up keeps the conversation, up to its last few exchanges.
+        let mut turns = self.ai.as_ref().filter(|chat| chat.profile == profile).map(|chat| chat.history()).unwrap_or_default();
+        if turns.len() > 8 {
+            turns.drain(..turns.len() - 8);
+        }
+        let key = crate::ai::key_for(&profile, &self.cfg);
+        self.ai = Some(crate::ai::Chat::ask(profile, key, turns, question, self.egui_ctx.clone()));
+    }
+
+    /// Shows the conversation's answer where the results would be, or hides it, and does what the page asks.
+    fn keep_ai_view(&mut self, ctx: &Context) {
+        let area = self.ai_area.take().filter(|_| self.ai.is_some() && !matches!(self.page, Page::Customize(_)) && self.shared.visible.load(Ordering::SeqCst));
+        let html = match &self.ai {
+            Some(chat) => {
+                let live = chat.live.lock().unwrap();
+                crate::ai_view::answer_html(&chat.question, &live.text, live.done, live.problem.as_deref(), &chat.profile.name)
+            }
+            None => String::new(),
+        };
+        let pal = self.pal();
+        if self.ai_hole != area {
+            self.ai_hole = area;
+            ctx.request_repaint();
+        }
+        let pixels = area.map(|rect| crate::ai_view::pixels(rect, ctx.pixels_per_point()));
+        self.ai_view.show(self.shared.window_id(), pixels, &html, &pal);
+        let asked: Vec<crate::ai_view::Asked> = std::mem::take(&mut *self.ai_view.asked.lock().unwrap());
+        for asked in asked {
+            match asked {
+                crate::ai_view::Asked::Open(url) => {
+                    platform::open_async("", url, String::new());
+                    self.close_for_launch();
+                }
+                crate::ai_view::Asked::Escape => {
+                    self.query.clear();
+                    self.query_changed();
+                    self.ai_view.give_back_focus();
+                    self.focus_search = true;
+                }
+            }
+        }
+    }
+
+    fn assemble_search_rows(&mut self) {
         let direct = search::direct_row(&self.query);
         let mut rows: Vec<Row> = Vec::new();
         self.best_at = None;
@@ -696,6 +814,7 @@ impl Menu {
                     }
                 }
             }
+            Intent::Ask(question) => self.ask_ai(question),
             Intent::CopyAnswer(text) => {
                 let _ = platform::copy_text(&text);
             }
@@ -1089,6 +1208,13 @@ impl Menu {
                 i.consume_key(Modifiers::SHIFT, Key::Enter),
             )
         });
+        // A question for the AI is sent by Enter, also while an answer is shown and there are no rows to pick.
+        if enter && self.ai.is_some() {
+            if let Some(question) = self.ai_question() {
+                self.apply(Intent::Ask(question));
+                return;
+            }
+        }
         if enter || ctrl_enter || shift_enter {
             if let Some(entry) = self.selected_entry().or_else(|| self.nav.first().cloned().filter(|_| !self.query.is_empty())) {
                 match entry.kind {
@@ -1240,6 +1366,7 @@ impl Row {
             RowKind::Copy(text) => format!("copy:{text}"),
             RowKind::Clip(text) => format!("clip:{}", text.chars().take(200).collect::<String>()),
             RowKind::Output(id) => format!("output:{id}"),
+            RowKind::Ask(question) => format!("ask:{question}"),
         }
     }
 }
@@ -1335,6 +1462,7 @@ impl eframe::App for Menu {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.frames += 1;
         self.nav_next.clear();
+        self.ai_area = None;
         self.draw(ui);
         std::mem::swap(&mut self.nav, &mut self.nav_next);
         let pal = self.pal();
@@ -1354,6 +1482,7 @@ impl eframe::App for Menu {
         for intent in std::mem::take(&mut self.intents) {
             self.apply(intent);
         }
+        self.keep_ai_view(&ctx);
         if self.hide_after_frame && self.frames >= 2 {
             self.hide_after_frame = false;
             self.shared.hide_now();
