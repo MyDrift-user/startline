@@ -8,6 +8,7 @@ mod browser;
 mod calc;
 mod classic;
 mod config;
+mod calendars;
 mod customize;
 mod favicons;
 mod home;
@@ -27,6 +28,7 @@ mod policy;
 mod popup;
 mod providers;
 mod quick;
+mod rates;
 mod scope;
 mod search;
 mod search_page;
@@ -36,6 +38,7 @@ mod sqlite;
 mod styles;
 mod system;
 mod taskbar;
+mod today;
 mod ui;
 mod update;
 mod widgets;
@@ -66,6 +69,8 @@ pub struct Options {
     pub demo_scroll: Option<f32>,
     /// For a picture of the Microsoft 365 parts: a made-up signed-in account and example events, nothing sent anywhere.
     pub demo_m365: bool,
+    /// With demo_m365: the Today and Mail sections too, with a made-up subscribed calendar and unread mail.
+    pub demo_today: bool,
     /// For a picture of the Now playing card: a made-up song, nothing asked of Windows.
     pub demo_media: bool,
     /// For a picture of what policies do: read them from this file instead of the Registry.
@@ -99,6 +104,7 @@ fn parse_options() -> (Options, Option<PathBuf>, Option<PathBuf>) {
             "--demo-open" => options.demo_open = true,
             "--demo-text-menu" => options.demo_text_menu = true,
             "--demo-m365" => options.demo_m365 = true,
+            "--demo-today" => options.demo_today = true,
             "--demo-media" => options.demo_media = true,
             "--demo-scroll" => options.demo_scroll = args.next().and_then(|p| p.parse().ok()),
             "--test-policies" => options.test_policies = args.next().map(PathBuf::from),

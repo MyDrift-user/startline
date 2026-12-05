@@ -266,6 +266,45 @@ fn mail_is_found_by_its_words_and_shows_subject_sender_and_date() {
 }
 
 #[test]
+fn the_unread_mail_section_reads_the_newest_unread_messages_in_the_background() {
+    let path = graph::unread_path(5);
+    assert!(path.starts_with("/me/mailFolders/inbox/messages?$filter=receivedDateTime%20ge%201900-01-01T00%3A00%3A00Z%20and%20isRead%20eq%20false&$orderby=receivedDateTime%20desc&$top=5&"), "{path}");
+    let recorded = r#"{ "value": [
+        { "subject": "Agenda for Thursday", "from": { "emailAddress": { "name": "Megan Bowen", "address": "megan@contoso.com" } }, "receivedDateTime": "2026-12-05T08:15:00Z", "webLink": "https://outlook.office365.com/owa/?ItemID=AAMk1" },
+        { "subject": "Lunch?", "from": { "emailAddress": { "name": "Sam Rivera", "address": "sam@contoso.com" } }, "receivedDateTime": "2026-12-04T11:00:00Z", "webLink": "https://outlook.office365.com/owa/?ItemID=AAMk2" }
+    ] }"#;
+    let cfg = Config { m365_mail: true, ..signed_in_cfg() };
+    let graph = Arc::new(RecordedGraph::answering(vec![("/me/mailFolders/inbox/messages", Ok(recorded.into()))]));
+    let session = Arc::new(Session::with(&cfg, temp_store("inbox"), graph.clone(), Arc::new(CountedTokens::default())));
+    let mut inbox = crate::today::Inbox::default();
+    let ctx = egui::Context::default();
+    inbox.tick(&session, &ctx);
+    for _ in 0..200 {
+        inbox.tick(&session, &ctx);
+        if !inbox.messages.is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert_eq!(inbox.messages.iter().map(|m| m.subject.as_str()).collect::<Vec<_>>(), ["Agenda for Thursday", "Lunch?"]);
+    assert_eq!(inbox.messages[1].from, "Sam Rivera");
+    inbox.tick(&session, &ctx);
+    assert_eq!(graph.asked.lock().unwrap().len(), 1, "not asked again before it's due");
+    // An error leaves what was shown and says what's wrong.
+    let refused = Arc::new(RecordedGraph::answering(vec![]));
+    let session = Arc::new(Session::with(&cfg, temp_store("inbox-refused"), refused, Arc::new(CountedTokens::default())));
+    let mut inbox = crate::today::Inbox::default();
+    for _ in 0..200 {
+        inbox.tick(&session, &ctx);
+        if inbox.problem.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(inbox.problem.is_some() && inbox.messages.is_empty());
+}
+
+#[test]
 fn microsoft_is_asked_only_for_what_is_switched_on() {
     let mut cfg = signed_in_cfg();
     assert_eq!(scopes(&cfg), ["User.Read"]);

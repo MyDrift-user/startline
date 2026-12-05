@@ -169,10 +169,24 @@ Abilitato lo imposta sul valore qui sotto, e gli utenti non possono modificarlo.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_Sections">Cosa mostra il menu Start</string>
-      <string id="E_Sections">Uno per riga, nell'ordine in cui devono apparire: Pinned, Recent, Frequent, AllApps. Quelli non indicati sono nascosti.
+      <string id="E_Sections">Uno per riga, nell'ordine in cui devono apparire: Pinned, Recent, Frequent, AllApps, Today, Mail. Quelli non indicati sono nascosti. Today sono gli eventi del giorno dal calendario di Microsoft 365 e dal criterio Calendars; Mail è la posta non letta della posta in arrivo di Microsoft 365 e richiede M365Mail. Today e Mail appaiono negli aspetti Windows 11 e Startline.
 
 Abilitato lo imposta sul valore qui sotto, e gli utenti non possono modificarlo. Disabilitato o Non configurato lascia la scelta a loro.</string>
-      <string id="R_Sections">Uno per riga, nell'ordine in cui devono apparire: Pinned, Recent, Frequent, AllApps. Quelli non indicati sono nascosti.
+      <string id="R_Sections">Uno per riga, nell'ordine in cui devono apparire: Pinned, Recent, Frequent, AllApps, Today, Mail. Quelli non indicati sono nascosti. Today sono gli eventi del giorno dal calendario di Microsoft 365 e dal criterio Calendars; Mail è la posta non letta della posta in arrivo di Microsoft 365 e richiede M365Mail. Today e Mail appaiono negli aspetti Windows 11 e Startline.
+
+Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
+      <string id="P_CalendarPanel">Calendario accanto al menu</string>
+      <string id="E_CalendarPanel">La giornata in un pannello accanto al menu, negli aspetti Windows 11 e Startline, con il calendario di Microsoft 365 e i calendari a cui si è iscritti. Appare solo se c'è un calendario. Attivato se non configurato.
+
+Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modificarlo. Non configurato lascia la scelta a loro.</string>
+      <string id="R_CalendarPanel">La giornata in un pannello accanto al menu, negli aspetti Windows 11 e Startline, con il calendario di Microsoft 365 e i calendari a cui si è iscritti. Appare solo se c'è un calendario. Attivato se non configurato.
+
+Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
+      <string id="P_Calendars">Calendari</string>
+      <string id="E_Calendars">Uno per riga: Nome|Indirizzo o Nome|Indirizzo|Nome utente. L'indirizzo di un file di calendario (https:// o webcal://, come un calendario ICS pubblicato o un elenco di festività) o di un calendario CalDAV che fornisce i suoi eventi come un unico file. Letto al massimo ogni 15 minuti mentre un calendario è visibile, e conservato cifrato per l'uso offline. Le password non si possono impostare tramite criterio. Come impostazione fissa sono mostrati a tutti e non si possono rimuovere; come impostazione predefinita sono i calendari con cui si inizia.
+
+Abilitato aggiunge gli elementi qui sotto a quelli degli utenti, che non possono rimuoverli. Possono comunque aggiungerne altri. Disabilitato o Non configurato lascia la scelta a loro.</string>
+      <string id="R_Calendars">Uno per riga: Nome|Indirizzo o Nome|Indirizzo|Nome utente. L'indirizzo di un file di calendario (https:// o webcal://, come un calendario ICS pubblicato o un elenco di festività) o di un calendario CalDAV che fornisce i suoi eventi come un unico file. Letto al massimo ogni 15 minuti mentre un calendario è visibile, e conservato cifrato per l'uso offline. Le password non si possono impostare tramite criterio. Come impostazione fissa sono mostrati a tutti e non si possono rimuovere; come impostazione predefinita sono i calendari con cui si inizia.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_RecentCount">Numero di file recenti</string>
@@ -425,10 +439,17 @@ Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modifi
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_SearchCalculator">Calcolatrice nella ricerca</string>
-      <string id="E_SearchCalculator">Calcoli, conversioni di lunghezza, peso, temperatura, volume, dimensioni dei dati e tempo, e date come oggi + 30 giorni, calcolati sul PC. Invio copia il risultato. Disattivato se non configurato.
+      <string id="E_SearchCalculator">Calcoli con funzioni e costanti, basi numeriche, conversioni tra centinaia di unità con i loro prefissi, date come oggi + 30 giorni e l'ora in altri fusi orari, calcolati sul PC. Invio copia il risultato. Disattivato se non configurato.
 
 Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modificarlo. Non configurato lascia la scelta a loro.</string>
-      <string id="R_SearchCalculator">Calcoli, conversioni di lunghezza, peso, temperatura, volume, dimensioni dei dati e tempo, e date come oggi + 30 giorni, calcolati sul PC. Invio copia il risultato. Disattivato se non configurato.
+      <string id="R_SearchCalculator">Calcoli con funzioni e costanti, basi numeriche, conversioni tra centinaia di unità con i loro prefissi, date come oggi + 30 giorni e l'ora in altri fusi orari, calcolati sul PC. Invio copia il risultato. Disattivato se non configurato.
+
+Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
+      <string id="P_SearchCurrencyRates">Valute nella calcolatrice</string>
+      <string id="E_SearchCurrencyRates">Converte tra 30 valute ai cambi di riferimento della Banca centrale europea, letti da ecb.europa.eu alla prima valuta richiesta, al massimo due volte al giorno, e conservati per l'uso offline. Disattivato, le valute non vengono convertite e Startline non contatta mai la banca. Richiede SearchCalculator. Attivato se non configurato.
+
+Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modificarlo. Non configurato lascia la scelta a loro.</string>
+      <string id="R_SearchCurrencyRates">Converte tra 30 valute ai cambi di riferimento della Banca centrale europea, letti da ecb.europa.eu alla prima valuta richiesta, al massimo due volte al giorno, e conservati per l'uso offline. Disattivato, le valute non vengono convertite e Startline non contatta mai la banca. Richiede SearchCalculator. Attivato se non configurato.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_SearchClipboardHistory">Cronologia degli appunti nella ricerca</string>
@@ -539,11 +560,11 @@ Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modifi
       <string id="R_M365Account">Consente di accedere con un account aziendale o dell'istituto, per il calendario e per trovare persone e posta. Disattivato, nessuno può accedere e Startline non contatta mai Microsoft. Disattivato se non configurato.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
-      <string id="P_M365Calendar">Calendario accanto al menu</string>
-      <string id="E_M365Calendar">Il calendario di oggi in un pannello accanto al menu, negli aspetti Windows 11 e Startline. Richiede Calendars.ReadWrite. Disattivato se non configurato.
+      <string id="P_M365Calendar">Calendario</string>
+      <string id="E_M365Calendar">Il calendario della persona nel pannello accanto al menu (CalendarPanel) e nella sezione Oggi del menu, con Partecipa, risposte agli inviti e nuovi eventi. Richiede Calendars.ReadWrite. Disattivato se non configurato.
 
 Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modificarlo. Non configurato lascia la scelta a loro.</string>
-      <string id="R_M365Calendar">Il calendario di oggi in un pannello accanto al menu, negli aspetti Windows 11 e Startline. Richiede Calendars.ReadWrite. Disattivato se non configurato.
+      <string id="R_M365Calendar">Il calendario della persona nel pannello accanto al menu (CalendarPanel) e nella sezione Oggi del menu, con Partecipa, risposte agli inviti e nuovi eventi. Richiede Calendars.ReadWrite. Disattivato se non configurato.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_M365People">Persone nella ricerca</string>
@@ -553,11 +574,11 @@ Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modifi
       <string id="R_M365People">Colleghi nella ricerca, per chattare in Teams, chiamarli o scrivere loro. Richiede User.ReadBasic.All. Disattivato se non configurato.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
-      <string id="P_M365Mail">Posta nella ricerca</string>
-      <string id="E_M365Mail">La posta della persona nella ricerca, per oggetto. Richiede Mail.ReadBasic. Disattivato se non configurato.
+      <string id="P_M365Mail">Posta</string>
+      <string id="E_M365Mail">La posta della persona nella ricerca, per oggetto, e la sua posta non letta più recente nella sezione Posta non letta del menu. Richiede Mail.ReadBasic. Disattivato se non configurato.
 
 Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modificarlo. Non configurato lascia la scelta a loro.</string>
-      <string id="R_M365Mail">La posta della persona nella ricerca, per oggetto. Richiede Mail.ReadBasic. Disattivato se non configurato.
+      <string id="R_M365Mail">La posta della persona nella ricerca, per oggetto, e la sua posta non letta più recente nella sezione Posta non letta del menu. Richiede Mail.ReadBasic. Disattivato se non configurato.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_M365ClientId">Registrazione dell'app (ID client)</string>
@@ -697,6 +718,9 @@ Abilitato applica le selezioni qui sotto. Disabilitato o Non configurato consent
       </presentation>
       <presentation id="P_Sections">
         <listBox refId="Value">Cosa mostra il menu Start:</listBox>
+      </presentation>
+      <presentation id="P_Calendars">
+        <listBox refId="Value">Calendari:</listBox>
       </presentation>
       <presentation id="P_RecentCount">
         <decimalTextBox refId="Value" defaultValue="6">Numero di file recenti:</decimalTextBox>

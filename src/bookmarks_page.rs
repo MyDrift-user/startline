@@ -58,7 +58,13 @@ pub fn draw_quick_actions(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
     let policy = menu.policy.clone();
     heading(ui, tr("Quick actions"), pal);
     card(ui, pal, |ui| {
-        policy.lock(ui, &["SearchCalculator"], |ui| switch_line(ui, tr("Calculator"), tr("Sums, conversions of length, weight, temperature, volume, data sizes and time, and dates such as today + 30 days. Enter copies the result."), &mut menu.cfg.quick_calculator, pal));
+        policy.lock(ui, &["SearchCalculator"], |ui| switch_line(ui, tr("Calculator"), tr("Sums with functions, number bases, conversions between hundreds of units such as 5 km in mi or 60 W * 3 h to kWh, dates such as today + 30 days, and times elsewhere such as time in tokyo. Enter copies the result."), &mut menu.cfg.quick_calculator, pal));
+        let calculator = menu.cfg.quick_calculator;
+        ui.indent("calculator-parts", |ui| {
+            ui.add_enabled_ui(calculator, |ui| {
+                policy.lock(ui, &["SearchCurrencyRates"], |ui| switch_line(ui, tr("Currencies"), tr("Such as 100 usd in chf, at the European Central Bank's daily rates, read from the bank once a currency is asked for and kept for offline use."), &mut menu.cfg.quick_currency, pal));
+            });
+        });
         policy.lock(ui, &["SearchChangeWindowsSettings"], |ui| switch_line(ui, tr("Change Windows settings from search"), tr("Wi-Fi, Bluetooth, dark mode, do not disturb, mute, the sound output, volume and the other switches and sliders, with how they're set now."), &mut menu.cfg.search_windows_settings, pal));
         policy.lock(ui, &["SearchPowerActions"], |ui| switch_line(ui, tr("Power actions"), tr("Lock, sleep, sign out, restart and shut down. Restart and shut down ask you to press again."), &mut menu.cfg.search_power_actions, pal));
         policy.lock(ui, &["SearchWindowsSettingsPages"], |ui| switch_line(ui, tr("Shortcuts to Windows settings and tools"), tr("Pages of Windows Settings by their name, and tools such as Task Manager."), &mut menu.cfg.search_settings_pages, pal));

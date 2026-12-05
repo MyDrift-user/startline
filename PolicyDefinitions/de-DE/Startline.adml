@@ -169,10 +169,24 @@ Aktiviert setzt es auf den Wert unten, und Benutzer können es nicht ändern. De
 
 Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_Sections">Was das Startmenü zeigt</string>
-      <string id="E_Sections">Eines pro Zeile, in der Reihenfolge, in der sie erscheinen sollen: Pinned, Recent, Frequent, AllApps. Nicht genannte werden ausgeblendet.
+      <string id="E_Sections">Eines pro Zeile, in der Reihenfolge, in der sie erscheinen sollen: Pinned, Recent, Frequent, AllApps, Today, Mail. Nicht genannte werden ausgeblendet. Today sind die Termine des Tages aus dem Microsoft 365-Kalender und der Richtlinie Calendars; Mail sind die ungelesenen E-Mails des Microsoft 365-Posteingangs und braucht M365Mail. Today und Mail erscheinen im Aussehen Windows 11 und Startline.
 
 Aktiviert setzt es auf den Wert unten, und Benutzer können es nicht ändern. Deaktiviert oder Nicht konfiguriert überlässt es ihnen.</string>
-      <string id="R_Sections">Eines pro Zeile, in der Reihenfolge, in der sie erscheinen sollen: Pinned, Recent, Frequent, AllApps. Nicht genannte werden ausgeblendet.
+      <string id="R_Sections">Eines pro Zeile, in der Reihenfolge, in der sie erscheinen sollen: Pinned, Recent, Frequent, AllApps, Today, Mail. Nicht genannte werden ausgeblendet. Today sind die Termine des Tages aus dem Microsoft 365-Kalender und der Richtlinie Calendars; Mail sind die ungelesenen E-Mails des Microsoft 365-Posteingangs und braucht M365Mail. Today und Mail erscheinen im Aussehen Windows 11 und Startline.
+
+Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
+      <string id="P_CalendarPanel">Kalender neben dem Menü</string>
+      <string id="E_CalendarPanel">Der Tagesablauf in einem Bereich neben dem Menü, im Aussehen Windows 11 und Startline, mit dem Microsoft 365-Kalender und den abonnierten Kalendern. Erscheint nur, wenn es einen Kalender gibt. Ein, wenn nicht konfiguriert.
+
+Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer können es nicht ändern. Nicht konfiguriert überlässt es ihnen.</string>
+      <string id="R_CalendarPanel">Der Tagesablauf in einem Bereich neben dem Menü, im Aussehen Windows 11 und Startline, mit dem Microsoft 365-Kalender und den abonnierten Kalendern. Erscheint nur, wenn es einen Kalender gibt. Ein, wenn nicht konfiguriert.
+
+Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
+      <string id="P_Calendars">Kalender</string>
+      <string id="E_Calendars">Einer pro Zeile: Name|Adresse oder Name|Adresse|Benutzername. Die Adresse einer Kalenderdatei (https:// oder webcal://, etwa ein veröffentlichter ICS-Kalender oder eine Liste von Feiertagen) oder eines CalDAV-Kalenders, der seine Termine als eine Datei liefert. Höchstens alle 15 Minuten gelesen, solange ein Kalender angezeigt wird, und für die Offline-Nutzung verschlüsselt behalten. Kennwörter lassen sich nicht per Richtlinie festlegen. Als feste Einstellung werden sie allen angezeigt und können nicht entfernt werden; als Standard sind es die Kalender, mit denen man beginnt.
+
+Aktiviert fügt die Einträge unten zu den eigenen der Benutzer hinzu, und sie können sie nicht entfernen. Weitere hinzufügen können sie weiterhin. Deaktiviert oder Nicht konfiguriert überlässt es ihnen.</string>
+      <string id="R_Calendars">Einer pro Zeile: Name|Adresse oder Name|Adresse|Benutzername. Die Adresse einer Kalenderdatei (https:// oder webcal://, etwa ein veröffentlichter ICS-Kalender oder eine Liste von Feiertagen) oder eines CalDAV-Kalenders, der seine Termine als eine Datei liefert. Höchstens alle 15 Minuten gelesen, solange ein Kalender angezeigt wird, und für die Offline-Nutzung verschlüsselt behalten. Kennwörter lassen sich nicht per Richtlinie festlegen. Als feste Einstellung werden sie allen angezeigt und können nicht entfernt werden; als Standard sind es die Kalender, mit denen man beginnt.
 
 Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_RecentCount">Anzahl zuletzt verwendeter Dateien</string>
@@ -425,10 +439,17 @@ Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer könne
 
 Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_SearchCalculator">Rechner in der Suche</string>
-      <string id="E_SearchCalculator">Rechnungen, Umrechnungen von Länge, Gewicht, Temperatur, Volumen, Datengrößen und Zeit, und Daten wie heute + 30 Tage, auf dem PC berechnet. Die Eingabetaste kopiert das Ergebnis. Aus, wenn nicht konfiguriert.
+      <string id="E_SearchCalculator">Rechnungen mit Funktionen und Konstanten, Zahlensysteme, Umrechnungen zwischen Hunderten von Einheiten mit ihren Vorsätzen, Daten wie heute + 30 Tage und die Uhrzeit in anderen Zeitzonen, auf dem PC berechnet. Die Eingabetaste kopiert das Ergebnis. Aus, wenn nicht konfiguriert.
 
 Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer können es nicht ändern. Nicht konfiguriert überlässt es ihnen.</string>
-      <string id="R_SearchCalculator">Rechnungen, Umrechnungen von Länge, Gewicht, Temperatur, Volumen, Datengrößen und Zeit, und Daten wie heute + 30 Tage, auf dem PC berechnet. Die Eingabetaste kopiert das Ergebnis. Aus, wenn nicht konfiguriert.
+      <string id="R_SearchCalculator">Rechnungen mit Funktionen und Konstanten, Zahlensysteme, Umrechnungen zwischen Hunderten von Einheiten mit ihren Vorsätzen, Daten wie heute + 30 Tage und die Uhrzeit in anderen Zeitzonen, auf dem PC berechnet. Die Eingabetaste kopiert das Ergebnis. Aus, wenn nicht konfiguriert.
+
+Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
+      <string id="P_SearchCurrencyRates">Währungen im Rechner</string>
+      <string id="E_SearchCurrencyRates">Rechnet zwischen 30 Währungen zu den Referenzkursen der Europäischen Zentralbank um, die bei der ersten Währung von ecb.europa.eu gelesen werden, höchstens zweimal am Tag, und für die Offline-Nutzung behalten werden. Deaktiviert werden Währungen nicht umgerechnet, und Startline kontaktiert die Bank nie. Braucht SearchCalculator. Ein, wenn nicht konfiguriert.
+
+Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer können es nicht ändern. Nicht konfiguriert überlässt es ihnen.</string>
+      <string id="R_SearchCurrencyRates">Rechnet zwischen 30 Währungen zu den Referenzkursen der Europäischen Zentralbank um, die bei der ersten Währung von ecb.europa.eu gelesen werden, höchstens zweimal am Tag, und für die Offline-Nutzung behalten werden. Deaktiviert werden Währungen nicht umgerechnet, und Startline kontaktiert die Bank nie. Braucht SearchCalculator. Ein, wenn nicht konfiguriert.
 
 Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_SearchClipboardHistory">Zwischenablageverlauf in der Suche</string>
@@ -539,11 +560,11 @@ Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer könne
       <string id="R_M365Account">Erlaubt die Anmeldung mit einem Geschäfts- oder Schulkonto, für den Kalender und um Personen und E-Mails zu finden. Deaktiviert kann sich niemand anmelden, und Startline kontaktiert Microsoft nie. Aus, wenn nicht konfiguriert.
 
 Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
-      <string id="P_M365Calendar">Kalender neben dem Menü</string>
-      <string id="E_M365Calendar">Der heutige Kalender in einem Bereich neben dem Menü, im Aussehen Windows 11 und Startline. Fordert Calendars.ReadWrite an. Aus, wenn nicht konfiguriert.
+      <string id="P_M365Calendar">Kalender</string>
+      <string id="E_M365Calendar">Der eigene Kalender im Bereich neben dem Menü (CalendarPanel) und im Abschnitt Heute des Menüs, mit Teilnehmen, Antworten auf Einladungen und neuen Terminen. Fordert Calendars.ReadWrite an. Aus, wenn nicht konfiguriert.
 
 Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer können es nicht ändern. Nicht konfiguriert überlässt es ihnen.</string>
-      <string id="R_M365Calendar">Der heutige Kalender in einem Bereich neben dem Menü, im Aussehen Windows 11 und Startline. Fordert Calendars.ReadWrite an. Aus, wenn nicht konfiguriert.
+      <string id="R_M365Calendar">Der eigene Kalender im Bereich neben dem Menü (CalendarPanel) und im Abschnitt Heute des Menüs, mit Teilnehmen, Antworten auf Einladungen und neuen Terminen. Fordert Calendars.ReadWrite an. Aus, wenn nicht konfiguriert.
 
 Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_M365People">Personen in der Suche</string>
@@ -553,11 +574,11 @@ Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer könne
       <string id="R_M365People">Kolleginnen und Kollegen in der Suche, um in Teams mit ihnen zu chatten, sie anzurufen oder ihnen zu schreiben. Fordert User.ReadBasic.All an. Aus, wenn nicht konfiguriert.
 
 Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
-      <string id="P_M365Mail">E-Mails in der Suche</string>
-      <string id="E_M365Mail">Die eigenen E-Mails in der Suche, nach Betreff. Fordert Mail.ReadBasic an. Aus, wenn nicht konfiguriert.
+      <string id="P_M365Mail">E-Mail</string>
+      <string id="E_M365Mail">Die eigenen E-Mails in der Suche, nach Betreff, und die neuesten ungelesenen E-Mails im Abschnitt Ungelesene E-Mails des Menüs. Fordert Mail.ReadBasic an. Aus, wenn nicht konfiguriert.
 
 Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer können es nicht ändern. Nicht konfiguriert überlässt es ihnen.</string>
-      <string id="R_M365Mail">Die eigenen E-Mails in der Suche, nach Betreff. Fordert Mail.ReadBasic an. Aus, wenn nicht konfiguriert.
+      <string id="R_M365Mail">Die eigenen E-Mails in der Suche, nach Betreff, und die neuesten ungelesenen E-Mails im Abschnitt Ungelesene E-Mails des Menüs. Fordert Mail.ReadBasic an. Aus, wenn nicht konfiguriert.
 
 Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_M365ClientId">App-Registrierung (Client-ID)</string>
@@ -697,6 +718,9 @@ Aktiviert wendet die Häkchen unten an. Deaktiviert oder Nicht konfiguriert läs
       </presentation>
       <presentation id="P_Sections">
         <listBox refId="Value">Was das Startmenü zeigt:</listBox>
+      </presentation>
+      <presentation id="P_Calendars">
+        <listBox refId="Value">Kalender:</listBox>
       </presentation>
       <presentation id="P_RecentCount">
         <decimalTextBox refId="Value" defaultValue="6">Anzahl zuletzt verwendeter Dateien:</decimalTextBox>

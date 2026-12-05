@@ -149,9 +149,14 @@ pub fn scopes(cfg: &Config) -> Vec<&'static str> {
     scopes
 }
 
-/// Whether the calendar panel is beside the menu: switched on, signed in, and a look that has room for it.
+/// Whether there's a calendar to show: the Microsoft 365 one, or one subscribed to.
+pub fn has_calendar(cfg: &Config) -> bool {
+    feature_on(cfg, Feature::Calendar) || !cfg.calendars.is_empty()
+}
+
+/// Whether the calendar panel is beside the menu: switched on, a calendar to show, and a look that has room for it.
 pub fn panel_shown(cfg: &Config) -> bool {
-    feature_on(cfg, Feature::Calendar) && matches!(cfg.experience, Experience::Windows11 | Experience::Startline)
+    cfg.calendar_panel && has_calendar(cfg) && matches!(cfg.experience, Experience::Windows11 | Experience::Startline)
 }
 
 /// Whether a sign-in error means the organization has to approve Startline first.

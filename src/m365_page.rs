@@ -235,9 +235,9 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
     let on = menu.cfg.m365;
     card(ui, pal, |ui| {
         ui.add_enabled_ui(on, |ui| {
-            policy.lock(ui, &["M365Calendar"], |ui| switch_line(ui, tr("Calendar beside the menu"), tr("Today's calendar in a panel on the right of the menu. Only in the Windows 11 and Startline looks: Windows 10, Windows 7 and Windows XP don't show it yet."), &mut menu.cfg.m365_calendar, pal));
+            policy.lock(ui, &["M365Calendar"], |ui| switch_line(ui, tr("Calendar"), tr("Your calendar beside the menu and in its Today section, with Join, answers to invitations and new events. Settings > Start menu places it."), &mut menu.cfg.m365_calendar, pal));
             policy.lock(ui, &["M365People"], |ui| switch_line(ui, tr("People in search"), tr("Colleagues in search: Enter starts a Teams chat, and buttons call or mail them."), &mut menu.cfg.m365_people, pal));
-            policy.lock(ui, &["M365Mail"], |ui| switch_line(ui, tr("Mail in search"), tr("Your mail in search, by subject. Enter opens it in Outlook on the web."), &mut menu.cfg.m365_mail, pal));
+            policy.lock(ui, &["M365Mail"], |ui| switch_line(ui, tr("Mail"), tr("Your mail in search, by subject, and your newest unread mail in the menu's Unread mail section. Enter opens it in Outlook on the web."), &mut menu.cfg.m365_mail, pal));
         });
         ui.label(RichText::new(tr("Microsoft is asked only for what's switched on here.")).size(12.0).color(pal.sub));
     });

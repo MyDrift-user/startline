@@ -737,7 +737,9 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
                             shared.take_start.load(Ordering::Relaxed),
                             shared.take_search.load(Ordering::Relaxed),
                         );
-                        if let Some(target) = target {
+                        // Only where the taskbar really is on top: a full-screen app, a video or a full-screen remote
+                        // desktop over it keeps its clicks there (#4).
+                        if let Some(target) = target.filter(|_| taskbar_under(info.pt)) {
                             CLICK_SWALLOWED.store(if target == Opened::Menu { CLICKED_START } else { CLICKED_SEARCH }, Ordering::SeqCst);
                             return LRESULT(1);
                         }
@@ -1085,6 +1087,20 @@ pub fn find_search_buttons(automation: &IUIAutomation, bars: &[HWND]) -> Vec<REC
                 (rect.right > rect.left && rect.bottom > rect.top).then_some(rect)
             })
             .collect()
+    }
+}
+
+/// Whether the window on screen at this point is a taskbar, rather than something covering it.
+fn taskbar_under(point: POINT) -> bool {
+    unsafe {
+        let window = WindowFromPoint(point);
+        if window.is_invalid() {
+            return false;
+        }
+        let top = GetAncestor(window, GA_ROOT);
+        let mut name = [0u16; 64];
+        let len = GetClassNameW(if top.is_invalid() { window } else { top }, &mut name).max(0) as usize;
+        matches!(String::from_utf16_lossy(&name[..len]).as_str(), "Shell_TrayWnd" | "Shell_SecondaryTrayWnd")
     }
 }
 

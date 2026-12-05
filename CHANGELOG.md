@@ -2,6 +2,28 @@
 
 What changed for people using Startline, compared with the version before. A release's notes on GitHub are its section here.
 
+## Unreleased
+
+The calculator is a real one now, with currencies and time zones; the menu can show today's calendar and your unread mail inside it; and you can subscribe to any calendar by its address.
+
+### Start menu
+- Two new sections, off until you switch them on under Settings > Start menu: Today, the day's events with Join for online meetings, and Unread mail, the newest unread messages of your Microsoft 365 inbox. Drag them where you want them, as the other sections; they show in the Windows 11 and Startline looks (#6, #7)
+- Calendars by their address under Settings > Start menu > Calendars: a published ICS calendar (https:// or webcal://, such as a Google or Outlook calendar's secret address or a list of holidays) or a CalDAV calendar, with a user name and password if it needs them. Repeating events, moved and cancelled ones and time zones are worked out. They show in Today and beside the menu, with or without Microsoft 365, are read every 15 minutes at most while a calendar shows, and work offline (#6)
+- The calendar beside the menu has a switch of its own, so the calendar can be in the menu only, and no longer leaves an empty gap under the last hours late in the day
+- Clicking where the Start or search button would be no longer opens Startline while a full-screen app, a video or a full-screen remote desktop covers the taskbar (#4)
+
+### Search
+- The calculator understands far more: functions and constants such as sqrt(2) or sin(30°), number bases (255 to hex), exact big numbers, and conversions between hundreds of units with every prefix, such as 100 mph to km/h, 1 acre to m^2 or 60 W * 3 h to kWh
+- Currencies, such as 100 usd in chf, at the European Central Bank's daily rates for 30 currencies, read once a currency is asked for and kept for offline use. It has a switch of its own under the calculator
+- The time elsewhere: time in tokyo, or 15:00 new york in zurich
+- Dates such as today + 1 month - 2 days, in English, German and Italian
+
+### Microsoft 365
+- The Calendar switch now covers the panel beside the menu and the Today section; the Mail switch also covers the Unread mail section. Startline asks for no new permissions
+
+### For IT departments
+- New policies: CalendarPanel, Calendars (an organization's calendars, shown to everyone or as a default), and SearchCurrencyRates; Sections takes Today and Mail
+
 ## 0.0.2
 
 Released 2026-11-14.

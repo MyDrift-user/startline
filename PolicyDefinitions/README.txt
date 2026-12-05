@@ -219,7 +219,15 @@ START MENU
 Sections
     What the Start menu shows
     list: REG_DWORD 1, its items in a subkey of the same name
-    One per line, in the order they should appear: Pinned, Recent, Frequent, AllApps. Any left out are hidden.
+    One per line, in the order they should appear: Pinned, Recent, Frequent, AllApps, Today, Mail. Any left out are hidden. Today is the day's events from the Microsoft 365 calendar and the Calendars policy; Mail is the unread mail of the Microsoft 365 inbox and needs M365Mail. Today and Mail show in the Windows 11 and Startline looks.
+CalendarPanel
+    Calendar beside the menu
+    REG_DWORD, 1 on, 0 off
+    A day's timeline in a panel beside the menu, in the Windows 11 and Startline looks, with the Microsoft 365 calendar and the subscribed calendars. Shown only while there's a calendar. On unless set.
+Calendars
+    Calendars
+    list: REG_DWORD 1, its items in a subkey of the same name; fixed, they're added to people's own
+    One per line: Name|Address or Name|Address|User name. The address of a calendar file (https:// or webcal://, such as a published ICS calendar or a list of holidays) or of a CalDAV calendar that serves its events as one file. Read at most every 15 minutes while a calendar is shown, and kept encrypted for offline use. Passwords can't be given by policy. As a fixed setting they're shown to everyone and can't be removed; as a default they're the calendars people start with.
 RecentCount
     Number of recent files
     REG_DWORD, 2 to 20
@@ -405,7 +413,11 @@ SearchPowerActions
 SearchCalculator
     Calculator in search
     REG_DWORD, 1 on, 0 off
-    Sums, conversions of length, weight, temperature, volume, data sizes and time, and dates such as today + 30 days, worked out on the PC. Enter copies the result. Off unless set.
+    Sums with functions and constants, number bases, conversions between hundreds of units with their prefixes, dates such as today + 30 days and the time in other time zones, worked out on the PC. Enter copies the result. Off unless set.
+SearchCurrencyRates
+    Currencies in the calculator
+    REG_DWORD, 1 on, 0 off
+    Converts between 30 currencies at the European Central Bank's reference rates, read from ecb.europa.eu once a currency is asked for, at most twice a day, and kept for offline use. Disabled, currencies aren't converted and Startline never contacts the bank. Needs SearchCalculator. On unless set.
 SearchClipboardHistory
     Clipboard history in search
     REG_DWORD, 1 on, 0 off
@@ -483,17 +495,17 @@ M365Account
     REG_DWORD, 1 on, 0 off
     Lets people sign in with a work or school account, for their calendar and to find people and mail. Disabled, no one can sign in and Startline never contacts Microsoft. Off unless set.
 M365Calendar
-    Calendar beside the menu
+    Calendar
     REG_DWORD, 1 on, 0 off
-    Today's calendar in a panel beside the menu, in the Windows 11 and Startline looks. Asks for Calendars.ReadWrite. Off unless set.
+    The person's calendar in the panel beside the menu (CalendarPanel) and in the menu's Today section, with Join, answers to invitations and new events. Asks for Calendars.ReadWrite. Off unless set.
 M365People
     People in search
     REG_DWORD, 1 on, 0 off
     Colleagues in search, to chat with in Teams, call or mail. Asks for User.ReadBasic.All. Off unless set.
 M365Mail
-    Mail in search
+    Mail
     REG_DWORD, 1 on, 0 off
-    The person's mail in search, by subject. Asks for Mail.ReadBasic. Off unless set.
+    The person's mail in search, by subject, and their newest unread mail in the menu's Unread mail section. Asks for Mail.ReadBasic. Off unless set.
 M365ClientId
     App registration (client ID)
     REG_SZ
