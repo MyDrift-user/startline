@@ -197,6 +197,8 @@ pub const T: &[(&str, &str)] = &[
     ("Bookmarks bar", "Lesezeichenleiste"),
     ("Other bookmarks", "Weitere Lesezeichen"),
     ("Mobile bookmarks", "Mobile Lesezeichen"),
+    ("Managed favorites", "Verwaltete Favoriten"),
+    ("Managed bookmarks", "Verwaltete Lesezeichen"),
     ("Bookmarks menu", "Lesezeichenmenü"),
     ("Bookmarks", "Lesezeichen"),
     ("Quick actions", "Schnellaktionen"),
