@@ -18,11 +18,18 @@ The calculator is a real one now, with currencies and time zones; the menu can s
 - The time elsewhere: time in tokyo, or 15:00 new york in zurich
 - Dates such as today + 1 month - 2 days, in English, German and Italian
 
+### AI
+- Questions for an AI, off until you turn it on under Settings > AI: start a search with `?` (or a keyword of your own), press Enter, and the answer fills the menu where the results were, as it arrives: text, lists, tables, code, links and pictures from the web. Edit the question and press Enter again for a follow-up in the same conversation; Esc goes back
+- Profiles for Anthropic (Claude Haiku 5.5 at first, Sonnet 5.5 or Opus 5.5 to pick), OpenAI, OpenRouter and any OpenAI-compatible endpoint such as Ollama, LM Studio or Azure OpenAI, with the API keys kept encrypted for your Windows account. Where the provider can search the web, a profile can let it, so links and pictures are real
+- Nothing is sent while you type: only Enter on the question, or a click on the optional Ask row under ordinary results, sends it, and only to the profile in use
+- The answer is the model's HTML with everything that could run, load a frame or send a form taken out, shown in a page with a strict content policy (pictures over https only, no scripts), in the menu's colors; links open in your browser
+
 ### Microsoft 365
 - The Calendar switch now covers the panel beside the menu and the Today section; the Mail switch also covers the Unread mail section. Startline asks for no new permissions
 
 ### For IT departments
 - New policies: CalendarPanel, Calendars (an organization's calendars, shown to everyone or as a default), and SearchCurrencyRates; Sections takes Today and Mail
+- AI policies: AiAssistant, AiKeyword, AiAskRow, AiProfiles (an organization's profiles), AiDefaultProfile, AiApiKey, AiOwnProfiles (keep people to the organization's profiles), AiWebSearch and AiProviders
 
 ## 0.0.2
 

@@ -1,0 +1,197 @@
+//! The AI page of Settings: the switch, the keyword, and the profiles questions go to.
+
+use crate::ai::{self, Profile, Provider};
+use crate::customize::{card, heading, page_header};
+use crate::i18n::tr;
+use crate::ui::Menu;
+use crate::widgets::*;
+use egui::*;
+
+/// A profile being added.
+#[derive(Clone, Debug)]
+pub struct Draft {
+    pub name: String,
+    pub provider: Provider,
+    pub model: String,
+    pub address: String,
+    pub key: String,
+    pub web: bool,
+}
+
+impl Default for Draft {
+    fn default() -> Self {
+        Draft { name: String::new(), provider: Provider::Anthropic, model: Provider::Anthropic.default_model().into(), address: String::new(), key: String::new(), web: false }
+    }
+}
+
+impl Draft {
+    pub fn profile(&self) -> Option<Profile> {
+        let name = if self.name.trim().is_empty() { tr(self.provider.label()).to_string() } else { self.name.trim().to_string() };
+        ai::profile_of(&ai::line_of(&Profile { name, provider: self.provider, model: self.model.trim().to_string(), address: self.address.trim().to_string(), web: self.web, org: false }))
+    }
+}
+
+/// A title with its explanation in a tooltip, and a switch.
+fn toggle(ui: &mut Ui, title: &str, tip: &str, value: &mut bool, pal: Pal) {
+    ui.horizontal(|ui| {
+        ui.set_min_height(34.0);
+        ui.label(RichText::new(title).size(13.5).color(pal.text)).on_hover_text(tip);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| switch(ui, value, pal));
+    });
+}
+
+pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
+    let policy = menu.policy.clone();
+    page_header(ui, tr("AI"), tr("Questions answered by an AI of your choice, in place of the results. A question and its conversation go only to the provider of the profile in use. Off until you turn it on."), pal);
+    heading(ui, tr("Questions"), pal);
+    card(ui, pal, |ui| {
+        policy.lock(ui, &["AiAssistant"], |ui| toggle(ui, tr("Questions for an AI"), tr("Start a search with the keyword and press Enter: the question goes to the profile in use, and the answer fills the menu. Nothing is sent while you type."), &mut menu.cfg.ai, pal));
+        let on = menu.cfg.ai;
+        ui.add_enabled_ui(on, |ui| {
+            policy.lock(ui, &["AiKeyword"], |ui| {
+                ui.horizontal(|ui| {
+                    ui.set_min_height(34.0);
+                    ui.label(RichText::new(tr("Keyword")).size(13.5).color(pal.text)).on_hover_text(tr("What a search starts with to be a question, such as ? or ai:."));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        text_box(ui, None, TextEdit::singleline(&mut menu.cfg.ai_keyword).desired_width(80.0));
+                    });
+                });
+            });
+            policy.lock(ui, &["AiAskRow"], |ui| toggle(ui, tr("Ask row under the results"), tr("Every search gets a row at the end of its results that asks the AI about it. Nothing is sent until you click it or press Enter on it."), &mut menu.cfg.ai_ask_row, pal));
+        });
+    });
+
+    heading(ui, tr("Profiles"), pal);
+    let profiles = ai::profiles(&menu.cfg, &policy);
+    let in_use = ai::active(&menu.cfg, &policy).map(|p| p.name);
+    let own_allowed = policy.allows("AiOwnProfiles");
+    card(ui, pal, |ui| {
+        let mut remove = None;
+        let mut pick = None;
+        for profile in &profiles {
+            ui.horizontal(|ui| {
+                ui.set_min_height(34.0);
+                let chosen = in_use.as_deref() == Some(profile.name.as_str());
+                let mark = ui.add(Label::new(RichText::new(if chosen { '\u{E73E}' } else { '\u{E8F2}' }.to_string()).font(icon_font(12.0)).color(if chosen { pal.accent } else { pal.sub })).sense(Sense::click()));
+                if mark.on_hover_text(if chosen { tr("Questions go to this profile") } else { tr("Send questions to this profile") }).clicked() {
+                    pick = Some(profile.name.clone());
+                }
+                let name = ui.add(Label::new(RichText::new(&profile.name).size(13.5).color(pal.text)).sense(Sense::click()));
+                if name.clicked() {
+                    pick = Some(profile.name.clone());
+                }
+                let mut detail = format!("{}, {}", tr(profile.provider.label()), profile.model);
+                if profile.web {
+                    detail = crate::trf!("{detail}, searches the web", detail = detail);
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    if profile.org {
+                        ui.label(RichText::new('\u{E72E}'.to_string()).font(icon_font(12.0)).color(pal.sub)).on_hover_text(tr("Set by your organization"));
+                    } else if ui.small_button(RichText::new('\u{E74D}'.to_string()).font(icon_font(12.0))).on_hover_text(tr("Remove")).clicked() {
+                        remove = Some(profile.name.clone());
+                    }
+                    let needs_key = profile.provider != Provider::Compatible && !ai::has_key(&profile.name) && !(profile.org && !menu.cfg.ai_org_key.is_empty());
+                    if needs_key {
+                        ui.label(RichText::new('\u{E7BA}'.to_string()).font(icon_font(12.0)).color(Color32::from_rgb(222, 120, 96))).on_hover_text(tr("No API key"));
+                    }
+                    ui.add(Label::new(RichText::new(detail).size(12.0).color(pal.sub)).truncate());
+                });
+            });
+        }
+        if let Some(name) = pick {
+            menu.cfg.ai_default = name;
+        }
+        if let Some(name) = remove {
+            menu.cfg.ai_profiles.retain(|line| ai::profile_of(line).is_none_or(|p| p.name != name));
+            ai::set_key(&name, "");
+            if menu.cfg.ai_default == name {
+                menu.cfg.ai_default.clear();
+            }
+        }
+        if !own_allowed {
+            return;
+        }
+        let allowed: Vec<Provider> = Provider::ALL.into_iter().filter(|p| policy.allows(p.policy_id())).collect();
+        let web_allowed = policy.allows("AiWebSearch");
+        let mut close = false;
+        match menu.ai_draft.as_mut() {
+            None => {
+                if !allowed.is_empty() && pill_button(ui, tr("Add a profile"), pal, false).clicked() {
+                    let mut draft = Draft::default();
+                    if !allowed.contains(&draft.provider) {
+                        draft.provider = allowed[0];
+                        draft.model = draft.provider.default_model().into();
+                    }
+                    menu.ai_draft = Some(draft);
+                }
+            }
+            Some(draft) => {
+                let label = |ui: &mut Ui, text: &str, tip: &str| {
+                    let response = ui.add_sized([110.0, 24.0], Label::new(RichText::new(text).size(13.0).color(pal.text)));
+                    if !tip.is_empty() {
+                        response.on_hover_text(tip);
+                    }
+                };
+                Frame::NONE.fill(mix(pal.surface, pal.bg, 0.3)).corner_radius(pal.radius.min(6)).inner_margin(8.0).show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        label(ui, tr("Provider"), "");
+                        let names: Vec<&str> = allowed.iter().map(|p| tr(p.label())).collect();
+                        let now = allowed.iter().position(|p| *p == draft.provider).unwrap_or(0);
+                        if let Some(i) = segmented(ui, "ai-provider", &names, now, ui.available_width().min(460.0), pal) {
+                            draft.provider = allowed[i];
+                            draft.model = draft.provider.default_model().into();
+                        }
+                    });
+                    ui.horizontal(|ui| {
+                        label(ui, tr("Name"), "");
+                        text_box(ui, None, TextEdit::singleline(&mut draft.name).desired_width(ui.available_width()));
+                    });
+                    ui.horizontal(|ui| {
+                        label(ui, tr("Model"), tr("The model's id at the provider."));
+                        text_box(ui, None, TextEdit::singleline(&mut draft.model).desired_width(ui.available_width()));
+                    });
+                    let models = draft.provider.models();
+                    if !models.is_empty() {
+                        ui.horizontal(|ui| {
+                            ui.add_space(118.0);
+                            for model in models {
+                                if pill_button(ui, model, pal, draft.model == *model).clicked() {
+                                    draft.model = model.to_string();
+                                }
+                            }
+                        });
+                    }
+                    if draft.provider == Provider::Compatible {
+                        ui.horizontal(|ui| {
+                            label(ui, tr("Address"), tr("The endpoint's address, such as http://localhost:11434/v1 for Ollama or http://localhost:1234/v1 for LM Studio."));
+                            text_box(ui, None, TextEdit::singleline(&mut draft.address).desired_width(ui.available_width()));
+                        });
+                    }
+                    ui.horizontal(|ui| {
+                        label(ui, tr("API key"), tr("Kept encrypted for your Windows account."));
+                        text_box(ui, None, TextEdit::singleline(&mut draft.key).password(true).desired_width(ui.available_width()));
+                    });
+                    if draft.provider.searches_web() && web_allowed {
+                        toggle(ui, tr("Search the web"), tr("The provider searches the web itself, so links and pictures in answers are real. It may cost more and take longer."), &mut draft.web, pal);
+                    }
+                    ui.horizontal(|ui| {
+                        let profile = draft.profile().filter(|p| !profiles.iter().any(|o| o.name == p.name));
+                        if ui.add_enabled(profile.is_some(), Button::new(tr("Add"))).clicked() {
+                            if let Some(profile) = profile {
+                                ai::set_key(&profile.name, &draft.key);
+                                menu.cfg.ai_profiles.push(ai::line_of(&profile));
+                                close = true;
+                            }
+                        }
+                        if ui.button(tr("Cancel")).clicked() {
+                            close = true;
+                        }
+                    });
+                });
+            }
+        }
+        if close {
+            menu.ai_draft = None;
+        }
+    });
+}

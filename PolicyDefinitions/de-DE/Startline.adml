@@ -17,6 +17,7 @@
       <string id="Cat_SearchBox">Suchfeld</string>
       <string id="Cat_General">Allgemein</string>
       <string id="Cat_Microsoft365">Microsoft 365</string>
+      <string id="Cat_Ai">KI</string>
       <string id="Cat_Updates">Updates</string>
       <string id="Cat_Limits">Was Benutzer tun können</string>
       <string id="P_Experience">Aussehen</string>
@@ -595,6 +596,56 @@ Aktiviert setzt es auf den Wert unten, und Benutzer können es nicht ändern. De
       <string id="R_M365TenantId">Die Mandanten-ID oder eine Domäne, etwa contoso.onmicrosoft.com. Nur Konten dieses Mandanten können sich anmelden. Nicht konfiguriert kann es jedes Geschäfts- oder Schulkonto.
 
 Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
+      <string id="P_AiAssistant">Fragen an eine KI</string>
+      <string id="E_AiAssistant">Eine Suche, die mit dem KI-Schlüsselwort beginnt, ist eine Frage an das verwendete KI-Profil, die erst gesendet wird, wenn die Person die Eingabetaste drückt oder auf Fragen klickt, und anstelle der Ergebnisse beantwortet wird. Deaktiviert fehlt die Funktion, und Startline kontaktiert nie einen KI-Anbieter. Aus, wenn nicht konfiguriert.
+
+Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer können es nicht ändern. Nicht konfiguriert überlässt es ihnen.</string>
+      <string id="R_AiAssistant">Eine Suche, die mit dem KI-Schlüsselwort beginnt, ist eine Frage an das verwendete KI-Profil, die erst gesendet wird, wenn die Person die Eingabetaste drückt oder auf Fragen klickt, und anstelle der Ergebnisse beantwortet wird. Deaktiviert fehlt die Funktion, und Startline kontaktiert nie einen KI-Anbieter. Aus, wenn nicht konfiguriert.
+
+Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
+      <string id="P_AiKeyword">KI-Schlüsselwort</string>
+      <string id="E_AiKeyword">Womit eine Suche beginnt, damit sie eine Frage an die KI ist, etwa ? oder ai:.
+
+Aktiviert setzt es auf den Wert unten, und Benutzer können es nicht ändern. Deaktiviert oder Nicht konfiguriert überlässt es ihnen.</string>
+      <string id="R_AiKeyword">Womit eine Suche beginnt, damit sie eine Frage an die KI ist, etwa ? oder ai:.
+
+Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
+      <string id="P_AiAskRow">Zeile Fragen unter den Ergebnissen</string>
+      <string id="E_AiAskRow">Jede Suche bekommt am Ende ihrer Ergebnisse eine Zeile, die die KI danach fragt, wenn man darauf klickt. Vorher wird nichts gesendet. Aus, wenn nicht konfiguriert.
+
+Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer können es nicht ändern. Nicht konfiguriert überlässt es ihnen.</string>
+      <string id="R_AiAskRow">Jede Suche bekommt am Ende ihrer Ergebnisse eine Zeile, die die KI danach fragt, wenn man darauf klickt. Vorher wird nichts gesendet. Aus, wenn nicht konfiguriert.
+
+Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
+      <string id="P_AiProfiles">KI-Profile</string>
+      <string id="E_AiProfiles">Eines pro Zeile: Name|Anbieter|Modell oder Name|Anbieter|Modell|Adresse|web. Anbieter ist anthropic, openai, openrouter oder compatible (jeder OpenAI-kompatible Endpunkt wie Ollama, LM Studio oder Azure OpenAI, der dann seine Adresse braucht, etwa http://localhost:11434/v1). Ein leeres Modell nimmt das schnelle des Anbieters. web lässt den Anbieter im Web suchen, für echte Links und Bilder. Als feste Einstellung werden sie allen angezeigt und können nicht entfernt werden; als Standard sind es die Profile, mit denen man beginnt.
+
+Aktiviert fügt die Einträge unten zu den eigenen der Benutzer hinzu, und sie können sie nicht entfernen. Weitere hinzufügen können sie weiterhin. Deaktiviert oder Nicht konfiguriert überlässt es ihnen.</string>
+      <string id="R_AiProfiles">Eines pro Zeile: Name|Anbieter|Modell oder Name|Anbieter|Modell|Adresse|web. Anbieter ist anthropic, openai, openrouter oder compatible (jeder OpenAI-kompatible Endpunkt wie Ollama, LM Studio oder Azure OpenAI, der dann seine Adresse braucht, etwa http://localhost:11434/v1). Ein leeres Modell nimmt das schnelle des Anbieters. web lässt den Anbieter im Web suchen, für echte Links und Bilder. Als feste Einstellung werden sie allen angezeigt und können nicht entfernt werden; als Standard sind es die Profile, mit denen man beginnt.
+
+Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
+      <string id="P_AiDefaultProfile">Verwendetes KI-Profil</string>
+      <string id="E_AiDefaultProfile">Der Name des Profils, an das Fragen gehen. Nicht konfiguriert oder nicht gefunden: das erste.
+
+Aktiviert setzt es auf den Wert unten, und Benutzer können es nicht ändern. Deaktiviert oder Nicht konfiguriert überlässt es ihnen.</string>
+      <string id="R_AiDefaultProfile">Der Name des Profils, an das Fragen gehen. Nicht konfiguriert oder nicht gefunden: das erste.
+
+Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
+      <string id="P_AiApiKey">API-Schlüssel für die Profile der Organisation</string>
+      <string id="E_AiApiKey">Wird von den Profilen der Richtlinie AiProfiles verwendet, die keinen eigenen Schlüssel haben. Wer die Stelle der Richtlinie in der Registrierung lesen kann, kann ihn lesen: Nehmen Sie lieber einen Schlüssel mit Ausgabenlimit oder ein eigenes Gateway der Organisation.
+
+Aktiviert setzt es auf den Wert unten, und Benutzer können es nicht ändern. Deaktiviert oder Nicht konfiguriert überlässt es ihnen.</string>
+      <string id="R_AiApiKey">Wird von den Profilen der Richtlinie AiProfiles verwendet, die keinen eigenen Schlüssel haben. Wer die Stelle der Richtlinie in der Registrierung lesen kann, kann ihn lesen: Nehmen Sie lieber einen Schlüssel mit Ausgabenlimit oder ein eigenes Gateway der Organisation.
+
+Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
+      <string id="P_AiOwnProfiles">Eigene KI-Profile der Benutzer</string>
+      <string id="E_AiOwnProfiles">Deaktiviert können nur die Profile der Richtlinie AiProfiles verwendet werden, und Benutzer können keine eigenen hinzufügen: Die Organisation legt Anbieter, Adressen und Modelle fest.
+
+Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer können es nicht ändern. Nicht konfiguriert überlässt es ihnen.</string>
+      <string id="P_AiWebSearch">Websuche durch die KI</string>
+      <string id="E_AiWebSearch">Deaktiviert lässt kein Profil seinen Anbieter im Web suchen; Antworten enthalten nur Links und Bilder, die das Modell kennt.
+
+Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer können es nicht ändern. Nicht konfiguriert überlässt es ihnen.</string>
       <string id="P_AutomaticUpdates">Updates automatisch installieren</string>
       <string id="E_AutomaticUpdates">Startline installiert neue Versionen selbst und startet neu, während sein Menü geschlossen ist. Bei einer Installation für den ganzen PC installiert die Aufgabe Startline Updater sie innerhalb einer Stunde als SYSTEM. Deaktiviert überlässt Updates dem Benutzer oder, bei einer Installation für den ganzen PC, dem Administrator.
 
@@ -650,6 +701,10 @@ Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer könne
 Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_SearchWindowsSettings">Windows-Einstellungen, die die Suche ändern kann</string>
       <string id="E_SearchWindowsSettings">Nicht angehakte Einstellungen werden aus der Suche entfernt.
+
+Aktiviert wendet die Häkchen unten an. Deaktiviert oder Nicht konfiguriert lässt alles zu.</string>
+      <string id="P_AiProviders">KI-Anbieter, die Benutzer verwenden können</string>
+      <string id="E_AiProviders">Nicht angehakte Anbieter können in keinem Profil verwendet werden.
 
 Aktiviert wendet die Häkchen unten an. Deaktiviert oder Nicht konfiguriert lässt alles zu.</string>
       <string id="P_Commands">Befehle, die Benutzer verwenden können</string>
@@ -809,6 +864,27 @@ Aktiviert wendet die Häkchen unten an. Deaktiviert oder Nicht konfiguriert läs
           <defaultValue></defaultValue>
         </textBox>
       </presentation>
+      <presentation id="P_AiKeyword">
+        <textBox refId="Value">
+          <label>KI-Schlüsselwort:</label>
+          <defaultValue>?</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="P_AiProfiles">
+        <listBox refId="Value">KI-Profile:</listBox>
+      </presentation>
+      <presentation id="P_AiDefaultProfile">
+        <textBox refId="Value">
+          <label>Verwendetes KI-Profil:</label>
+          <defaultValue></defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="P_AiApiKey">
+        <textBox refId="Value">
+          <label>API-Schlüssel für die Profile der Organisation:</label>
+          <defaultValue></defaultValue>
+        </textBox>
+      </presentation>
       <presentation id="P_SearchWindowsSettings">
         <checkBox refId="Setting_Wifi" defaultChecked="true">WLAN</checkBox>
         <checkBox refId="Setting_Bluetooth" defaultChecked="true">Bluetooth</checkBox>
@@ -854,6 +930,12 @@ Aktiviert wendet die Häkchen unten an. Deaktiviert oder Nicht konfiguriert läs
         <checkBox refId="Setting_ScreenTimeout" defaultChecked="true">Bildschirm ausschalten nach</checkBox>
         <checkBox refId="Setting_SleepTimeout" defaultChecked="true">Energiesparmodus nach</checkBox>
         <checkBox refId="Setting_PowerMode" defaultChecked="true">Energiemodus</checkBox>
+      </presentation>
+      <presentation id="P_AiProviders">
+        <checkBox refId="AiProvider_Anthropic" defaultChecked="true">Anthropic</checkBox>
+        <checkBox refId="AiProvider_OpenAI" defaultChecked="true">OpenAI</checkBox>
+        <checkBox refId="AiProvider_OpenRouter" defaultChecked="true">OpenRouter</checkBox>
+        <checkBox refId="AiProvider_Compatible" defaultChecked="true">OpenAI-kompatibel</checkBox>
       </presentation>
       <presentation id="P_Commands">
         <checkBox refId="Command_Lock" defaultChecked="true">Bildschirm sperren</checkBox>

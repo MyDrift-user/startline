@@ -49,13 +49,14 @@ pub enum Group {
     SearchBox,
     General,
     Microsoft365,
+    Ai,
     Updates,
     Limits,
 }
 
 impl Group {
     /// The category in the templates, its name, and the category it's in.
-    const ALL: [(Group, &'static str, &'static str, &'static str); 11] = [
+    const ALL: [(Group, &'static str, &'static str, &'static str); 12] = [
         (Group::Appearance, "Appearance", tx("Appearance"), "Startline"), // i18n-ignore: category ids
         (Group::StartMenu, "StartMenu", tx("Start menu"), "Startline"), // i18n-ignore: category ids
         (Group::Pins, "Pins", tx("Pinned apps"), "Startline"), // i18n-ignore: category ids
@@ -65,6 +66,7 @@ impl Group {
         (Group::SearchBox, "SearchBox", tx("Search box"), "Search"), // i18n-ignore: category ids
         (Group::General, "General", tx("General"), "Startline"), // i18n-ignore: category ids
         (Group::Microsoft365, "Microsoft365", tx("Microsoft 365"), "Startline"), // i18n-ignore: category ids
+        (Group::Ai, "Ai", tx("AI"), "Startline"), // i18n-ignore: category ids
         (Group::Updates, "Updates", tx("Updates"), "Startline"), // i18n-ignore: category ids
         (Group::Limits, "Limits", tx("What people can do"), "Startline"), // i18n-ignore: category ids
     ];
@@ -77,6 +79,7 @@ impl Group {
             Group::SearchPlaces | Group::SearchSkip | Group::SearchResults | Group::SearchBox => Tab::Search,
             Group::General | Group::Limits => Tab::General,
             Group::Microsoft365 => Tab::Microsoft365,
+            Group::Ai => Tab::Ai,
             Group::Updates => Tab::About,
         }
     }
@@ -258,6 +261,15 @@ fn build(lang: Lang) -> Vec<Policy> {
         switch("M365Mail", "/m365_mail", Microsoft365, t(tx("Mail")), t(tx("The person's mail in search, by subject, and their newest unread mail in the menu's Unread mail section. Asks for Mail.ReadBasic. Off unless set."))),
         entry("M365ClientId", "/m365_client_id", Microsoft365, t(tx("App registration (client ID)")), t(tx("The application (client) ID of the organization's own app registration, used instead of the one built into Startline. Must be a GUID; anything else is ignored.")), Kind::Text("")),
         entry("M365TenantId", "/m365_tenant", Microsoft365, t(tx("Tenant")), t(tx("The tenant ID or domain, such as contoso.onmicrosoft.com. Only accounts of this tenant can sign in. Not set, any work or school account can.")), Kind::Text("")),
+        // AI
+        switch("AiAssistant", "/ai", Ai, t(tx("Questions for an AI")), t(tx("A search that starts with the AI keyword is a question for the AI profile in use, sent only when the person presses Enter or clicks Ask, and answered in place of the results. Disabled, the feature is gone and Startline never contacts an AI provider. Off unless set."))),
+        entry("AiKeyword", "/ai_keyword", Ai, t(tx("AI keyword")), t(tx("What a search starts with to be a question for the AI, such as ? or ai:.")), Kind::Text("?")),
+        switch("AiAskRow", "/ai_ask_row", Ai, t(tx("Ask row under the results")), t(tx("Every search gets a row at the end of its results that asks the AI about it, when clicked. Nothing is sent before that. Off unless set."))),
+        add_list("AiProfiles", "/ai_profiles", Ai, t(tx("AI profiles")), t(tx("One per line: Name|Provider|Model or Name|Provider|Model|Address|web. Provider is anthropic, openai, openrouter or compatible (any OpenAI-compatible endpoint, such as Ollama, LM Studio or Azure OpenAI, whose address it then needs, such as http://localhost:11434/v1). An empty Model takes the provider's quick one. web lets the provider search the web for real links and pictures. As a fixed setting they're shown to everyone and can't be removed; as a default they're the profiles people start with."))), // i18n-ignore: registry value name
+        entry("AiDefaultProfile", "/ai_default", Ai, t(tx("AI profile in use")), t(tx("The name of the profile questions go to. Not set or not found, the first one.")), Kind::Text("")),
+        entry("AiApiKey", "/ai_org_key", Ai, t(tx("API key for the organization's profiles")), t(tx("Used by the profiles of the AiProfiles policy that have no key of their own. Anyone who can read the policy's place in the Registry can read it: prefer a key with a spending limit, or a gateway of the organization's own.")), Kind::Text("")),
+        switch("AiOwnProfiles", "", Ai, t(tx("People's own AI profiles")), t(tx("Disabled, only the profiles of the AiProfiles policy can be used, and people can't add their own: the organization fixes the providers, addresses and models."))),
+        switch("AiWebSearch", "", Ai, t(tx("Web search by the AI")), t(tx("Disabled, no profile lets its provider search the web; answers only have links and pictures the model knows."))),
         // Updates
         switch("AutomaticUpdates", "/auto_update", Updates, t(tx("Install updates automatically")), t(tx("Startline installs new versions by itself, restarting while its menu is closed. On an install for the whole PC, the Startline Updater task installs them as SYSTEM within the hour. Disabled leaves updates to the person, or on an install for the whole PC, to the administrator."))),
         switch(CHECK_FOR_UPDATES, "", Updates, t(tx("Look for updates")), t(tx("Disabled stops Startline looking for new versions at all, for organizations that deploy them their own way."))),
@@ -269,6 +281,9 @@ fn build(lang: Lang) -> Vec<Policy> {
     }
     let windows = QuickId::ALL.iter().map(|id| (format!("Setting_{id:?}"), t(id.info().label).to_string())).collect(); // i18n-ignore: check box id
     list.push(entry("SearchWindowsSettings", "", SearchResults, t(tx("Windows settings search can change")), t(tx("Unticked settings are removed from search.")), Kind::Checks(windows)));
+
+    let providers = crate::ai::Provider::ALL.iter().map(|p| (p.policy_id().to_string(), t(p.label()).to_string())).collect();
+    list.push(entry("AiProviders", "", Ai, t(tx("AI providers people can use")), t(tx("Unticked providers can't be used, in any profile.")), Kind::Checks(providers)));
 
     let mut commands: Vec<(String, String)> = ACTIONS.iter().filter_map(|action| command_id(action.what).map(|id| (id.to_string(), t(action.name).to_string()))).collect();
     commands.push(("Command_SettingsFolder".to_string(), t(tx("Open my settings folder")).to_string()));

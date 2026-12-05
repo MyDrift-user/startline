@@ -17,6 +17,7 @@
       <string id="Cat_SearchBox">Casella di ricerca</string>
       <string id="Cat_General">Generale</string>
       <string id="Cat_Microsoft365">Microsoft 365</string>
+      <string id="Cat_Ai">IA</string>
       <string id="Cat_Updates">Aggiornamenti</string>
       <string id="Cat_Limits">Cosa possono fare gli utenti</string>
       <string id="P_Experience">Aspetto</string>
@@ -595,6 +596,56 @@ Abilitato lo imposta sul valore qui sotto, e gli utenti non possono modificarlo.
       <string id="R_M365TenantId">L'ID o un dominio del tenant, ad esempio contoso.onmicrosoft.com. Solo gli account di questo tenant possono accedere. Se non configurato, può farlo qualsiasi account aziendale o dell'istituto.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
+      <string id="P_AiAssistant">Domande a un'IA</string>
+      <string id="E_AiAssistant">Una ricerca che inizia con la parola chiave IA è una domanda per il profilo IA in uso, inviata solo quando la persona preme Invio o fa clic su Chiedi, e la risposta appare al posto dei risultati. Disattivato, la funzione non c'è e Startline non contatta mai un fornitore di IA. Disattivato se non configurato.
+
+Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modificarlo. Non configurato lascia la scelta a loro.</string>
+      <string id="R_AiAssistant">Una ricerca che inizia con la parola chiave IA è una domanda per il profilo IA in uso, inviata solo quando la persona preme Invio o fa clic su Chiedi, e la risposta appare al posto dei risultati. Disattivato, la funzione non c'è e Startline non contatta mai un fornitore di IA. Disattivato se non configurato.
+
+Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
+      <string id="P_AiKeyword">Parola chiave IA</string>
+      <string id="E_AiKeyword">Con cosa inizia una ricerca perché sia una domanda per l'IA, come ? o ai:.
+
+Abilitato lo imposta sul valore qui sotto, e gli utenti non possono modificarlo. Disabilitato o Non configurato lascia la scelta a loro.</string>
+      <string id="R_AiKeyword">Con cosa inizia una ricerca perché sia una domanda per l'IA, come ? o ai:.
+
+Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
+      <string id="P_AiAskRow">Riga Chiedi sotto i risultati</string>
+      <string id="E_AiAskRow">Ogni ricerca ha alla fine dei risultati una riga che, cliccata, chiede all'IA. Prima non viene inviato nulla. Disattivato se non configurato.
+
+Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modificarlo. Non configurato lascia la scelta a loro.</string>
+      <string id="R_AiAskRow">Ogni ricerca ha alla fine dei risultati una riga che, cliccata, chiede all'IA. Prima non viene inviato nulla. Disattivato se non configurato.
+
+Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
+      <string id="P_AiProfiles">Profili IA</string>
+      <string id="E_AiProfiles">Uno per riga: Nome|Fornitore|Modello o Nome|Fornitore|Modello|Indirizzo|web. Fornitore è anthropic, openai, openrouter o compatible (qualsiasi endpoint compatibile con OpenAI, come Ollama, LM Studio o Azure OpenAI, che richiede allora il suo indirizzo, come http://localhost:11434/v1). Un Modello vuoto usa quello rapido del fornitore. web permette al fornitore di cercare sul Web, per link e immagini reali. Come impostazione fissa sono mostrati a tutti e non si possono rimuovere; come impostazione predefinita sono i profili con cui si inizia.
+
+Abilitato aggiunge gli elementi qui sotto a quelli degli utenti, che non possono rimuoverli. Possono comunque aggiungerne altri. Disabilitato o Non configurato lascia la scelta a loro.</string>
+      <string id="R_AiProfiles">Uno per riga: Nome|Fornitore|Modello o Nome|Fornitore|Modello|Indirizzo|web. Fornitore è anthropic, openai, openrouter o compatible (qualsiasi endpoint compatibile con OpenAI, come Ollama, LM Studio o Azure OpenAI, che richiede allora il suo indirizzo, come http://localhost:11434/v1). Un Modello vuoto usa quello rapido del fornitore. web permette al fornitore di cercare sul Web, per link e immagini reali. Come impostazione fissa sono mostrati a tutti e non si possono rimuovere; come impostazione predefinita sono i profili con cui si inizia.
+
+Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
+      <string id="P_AiDefaultProfile">Profilo IA in uso</string>
+      <string id="E_AiDefaultProfile">Il nome del profilo a cui vanno le domande. Se non configurato o non trovato, il primo.
+
+Abilitato lo imposta sul valore qui sotto, e gli utenti non possono modificarlo. Disabilitato o Non configurato lascia la scelta a loro.</string>
+      <string id="R_AiDefaultProfile">Il nome del profilo a cui vanno le domande. Se non configurato o non trovato, il primo.
+
+Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
+      <string id="P_AiApiKey">Chiave API per i profili dell'organizzazione</string>
+      <string id="E_AiApiKey">Usata dai profili del criterio AiProfiles che non hanno una chiave propria. Chiunque possa leggere la posizione del criterio nel Registro può leggerla: preferisci una chiave con un limite di spesa o un gateway dell'organizzazione.
+
+Abilitato lo imposta sul valore qui sotto, e gli utenti non possono modificarlo. Disabilitato o Non configurato lascia la scelta a loro.</string>
+      <string id="R_AiApiKey">Usata dai profili del criterio AiProfiles che non hanno una chiave propria. Chiunque possa leggere la posizione del criterio nel Registro può leggerla: preferisci una chiave con un limite di spesa o un gateway dell'organizzazione.
+
+Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
+      <string id="P_AiOwnProfiles">Profili IA propri delle persone</string>
+      <string id="E_AiOwnProfiles">Disattivato, si possono usare solo i profili del criterio AiProfiles e le persone non possono aggiungerne di propri: l'organizzazione fissa fornitori, indirizzi e modelli.
+
+Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modificarlo. Non configurato lascia la scelta a loro.</string>
+      <string id="P_AiWebSearch">Ricerca sul Web da parte dell'IA</string>
+      <string id="E_AiWebSearch">Disattivato, nessun profilo lascia cercare sul Web al suo fornitore; le risposte hanno solo link e immagini che il modello conosce.
+
+Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modificarlo. Non configurato lascia la scelta a loro.</string>
       <string id="P_AutomaticUpdates">Installa automaticamente gli aggiornamenti</string>
       <string id="E_AutomaticUpdates">Startline installa da solo le nuove versioni e si riavvia mentre il suo menu è chiuso. In un'installazione per l'intero PC, l'attività Startline Updater le installa come SYSTEM entro un'ora. Disabilitato lascia gli aggiornamenti all'utente o, in un'installazione per l'intero PC, all'amministratore.
 
@@ -650,6 +701,10 @@ Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modifi
 Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_SearchWindowsSettings">Impostazioni di Windows che la ricerca può modificare</string>
       <string id="E_SearchWindowsSettings">Le impostazioni non selezionate vengono rimosse dalla ricerca.
+
+Abilitato applica le selezioni qui sotto. Disabilitato o Non configurato consente tutto.</string>
+      <string id="P_AiProviders">Fornitori di IA che le persone possono usare</string>
+      <string id="E_AiProviders">I fornitori non spuntati non si possono usare in nessun profilo.
 
 Abilitato applica le selezioni qui sotto. Disabilitato o Non configurato consente tutto.</string>
       <string id="P_Commands">Comandi che gli utenti possono usare</string>
@@ -809,6 +864,27 @@ Abilitato applica le selezioni qui sotto. Disabilitato o Non configurato consent
           <defaultValue></defaultValue>
         </textBox>
       </presentation>
+      <presentation id="P_AiKeyword">
+        <textBox refId="Value">
+          <label>Parola chiave IA:</label>
+          <defaultValue>?</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="P_AiProfiles">
+        <listBox refId="Value">Profili IA:</listBox>
+      </presentation>
+      <presentation id="P_AiDefaultProfile">
+        <textBox refId="Value">
+          <label>Profilo IA in uso:</label>
+          <defaultValue></defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="P_AiApiKey">
+        <textBox refId="Value">
+          <label>Chiave API per i profili dell'organizzazione:</label>
+          <defaultValue></defaultValue>
+        </textBox>
+      </presentation>
       <presentation id="P_SearchWindowsSettings">
         <checkBox refId="Setting_Wifi" defaultChecked="true">Wi-Fi</checkBox>
         <checkBox refId="Setting_Bluetooth" defaultChecked="true">Bluetooth</checkBox>
@@ -854,6 +930,12 @@ Abilitato applica le selezioni qui sotto. Disabilitato o Non configurato consent
         <checkBox refId="Setting_ScreenTimeout" defaultChecked="true">Spegni lo schermo dopo</checkBox>
         <checkBox refId="Setting_SleepTimeout" defaultChecked="true">Sospendi dopo</checkBox>
         <checkBox refId="Setting_PowerMode" defaultChecked="true">Modalità risparmio energia</checkBox>
+      </presentation>
+      <presentation id="P_AiProviders">
+        <checkBox refId="AiProvider_Anthropic" defaultChecked="true">Anthropic</checkBox>
+        <checkBox refId="AiProvider_OpenAI" defaultChecked="true">OpenAI</checkBox>
+        <checkBox refId="AiProvider_OpenRouter" defaultChecked="true">OpenRouter</checkBox>
+        <checkBox refId="AiProvider_Compatible" defaultChecked="true">Compatibile con OpenAI</checkBox>
       </presentation>
       <presentation id="P_Commands">
         <checkBox refId="Command_Lock" defaultChecked="true">Blocca schermo</checkBox>

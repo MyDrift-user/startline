@@ -97,6 +97,14 @@ Two sections, off until you switch them on under **Settings > Start menu**, plac
 
 **Calendars by their address**, under **Settings > Start menu > Calendars**, with or without Microsoft 365: a published ICS calendar (`https://` or `webcal://`, such as a Google or Outlook calendar's secret address or a list of holidays) or a CalDAV calendar, which serves its events as one file (Radicale and most servers at their calendar's address, Nextcloud with `?export` at its end), with a user name and password if it needs them. Repeating events, moved and cancelled ones and time zones are worked out by the [icalendar](https://github.com/hoodie/icalendar-rs) and [rrule](https://github.com/fmeringdal/rust-rrule) crates. They show in Today and beside the menu, are read at most every 15 minutes while a calendar shows, and are kept encrypted for your Windows account so they show at once and offline. The password is kept encrypted the same way. The calendar beside the menu has its own switch there, for those who'd rather have the calendar in the menu only.
 
+### 💬 Ask an AI
+Off until you turn it on under **Settings > AI**. Start a search with `?` (the keyword is yours to change) and press Enter: the question goes to the AI profile in use, and the answer fills the menu where the results were, as it arrives, with formatting, tables, code, links and pictures. Change the question and press Enter again for a follow-up in the same conversation; Esc goes back. An optional **Ask** row at the end of ordinary results asks about any search when clicked.
+- Profiles for **Anthropic** (Claude Haiku 5.5 at first; Sonnet 5.5 and Opus 5.5 to pick), **OpenAI**, **OpenRouter** and any **OpenAI-compatible** endpoint, such as Ollama, LM Studio or Azure OpenAI. API keys are kept encrypted for your Windows account. Where the provider searches the web itself (Anthropic's web search tool, OpenAI's web search, OpenRouter's web plugin), a profile can let it, so links and pictures are real; otherwise the model is told to use only addresses it's sure of
+- Nothing is sent while you type, and nothing goes anywhere but the provider of the profile in use
+- The answer is shown by WebView2, which comes with Windows. The model's HTML is cleaned by [ammonia](https://github.com/rust-ammonia/ammonia) first (no scripts, event attributes, frames, forms or `javascript:` links; pictures over https only), and the page has a strict content policy on top. Links open in your browser, never in the menu
+
+**AI for admins.** **AiAssistant** turns it on or off for everyone (Startline never contacts a provider while it's off), **AiProviders** ticks the providers allowed, **AiProfiles** adds the organization's profiles (`Name|Provider|Model|Address|web`), **AiApiKey** gives them a key (readable by anyone who can read the policy, so prefer a key with a spending limit or a gateway of your own), **AiOwnProfiles** keeps people to the organization's profiles and **AiWebSearch** turns web search off.
+
 ### 🎨 Make it yours
 - Five looks: Windows 11, Windows 10, Windows 7, Windows XP, or Startline's own, which you can place anywhere on screen
 - Presets that set a look in one go: like Windows 11 Start, Startline's own, or compact. Each setting stays yours to change afterwards
@@ -235,6 +243,7 @@ src/
   intent.rs, settings.rs, actions.rs   settings you can change from a search
   providers.rs, quick.rs, calc.rs, rates.rs   where results come from, and the quick actions: calculator (fend, jiff) with its exchange rates, clipboard, sound outputs
   today.rs, calendars.rs  the Today and Unread mail sections, and calendars subscribed to by their address (icalendar, rrule)
+  ai.rs, ai_view.rs, ai_page.rs   questions for an AI: profiles and providers, the answer page in WebView2 (wry, ammonia), and its Settings page
   bookmarks.rs, bookmarks_page.rs, favicons.rs, sqlite.rs   bookmarks: the browsers' (Firefox's through Windows's own SQLite) with their sites' icons, and your own
   media.rs, now_playing.rs   what's playing, through Windows's media controls, and its card
   mica.rs                 Mica, painted from the desktop picture

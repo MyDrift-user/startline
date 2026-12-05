@@ -18,6 +18,17 @@ use egui::*;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+/// The parts of `full` around `hole`: above, below, left and right of it, each with the window's corners it touches.
+fn around(full: Rect, radius: CornerRadius, hole: Option<Rect>) -> Vec<(Rect, CornerRadius)> {
+    let Some(h) = hole.map(|h| h.intersect(full)).filter(|h| h.is_positive()) else { return vec![(full, radius)] };
+    vec![
+        (Rect::from_min_max(full.min, pos2(full.right(), h.top())), CornerRadius { nw: radius.nw, ne: radius.ne, sw: 0, se: 0 }),
+        (Rect::from_min_max(pos2(full.left(), h.bottom()), full.max), CornerRadius { nw: 0, ne: 0, sw: radius.sw, se: radius.se }),
+        (Rect::from_min_max(pos2(full.left(), h.top()), pos2(h.left(), h.bottom())), CornerRadius::ZERO),
+        (Rect::from_min_max(pos2(h.right(), h.top()), pos2(full.right(), h.bottom())), CornerRadius::ZERO),
+    ]
+}
+
 impl Menu {
     pub(crate) fn draw(&mut self, ui: &mut Ui) {
         let full = ui.max_rect();
@@ -31,6 +42,8 @@ impl Menu {
         // Exactly the window's own corner, so no second shape can show around the paint.
         let round = look.corner_points(ui.ctx().pixels_per_point()).round() as u8;
         let radius = if look.round_bottom { CornerRadius::same(round) } else { CornerRadius { nw: round, ne: round, sw: 0, se: 0 } };
+        // Where an AI answer is shown the menu paints nothing: Windows puts the window's own paint over the page.
+        let hole = self.ai_hole.filter(|_| self.ai.is_some() && !in_settings);
         if mica {
             // Mica: the desktop picture behind the menu, blurred and tinted, until it's ready Mica's own plain color.
             let dark = (pal.bg.r() as u32 + pal.bg.g() as u32 + pal.bg.b() as u32) < 384;
@@ -44,15 +57,22 @@ impl Menu {
                         ),
                         _ => Rect::from_min_max(pos2(0.3, 0.55), pos2(0.7, 1.0)),
                     };
-                    ui.painter().add(epaint::RectShape::filled(full, radius, Color32::WHITE).with_texture(texture, uv));
+                    for (part, corners) in around(full, radius, hole) {
+                        let at = |p: Pos2| uv.min + (p - full.min) / full.size() * uv.size();
+                        ui.painter().add(epaint::RectShape::filled(part, corners, Color32::WHITE).with_texture(texture, Rect::from_min_max(at(part.min), at(part.max))));
+                    }
                 }
                 None => {
-                    ui.painter().rect_filled(full, radius, if dark { Color32::from_rgb(32, 32, 32) } else { Color32::from_rgb(243, 243, 243) });
+                    for (part, corners) in around(full, radius, hole) {
+                        ui.painter().rect_filled(part, corners, if dark { Color32::from_rgb(32, 32, 32) } else { Color32::from_rgb(243, 243, 243) });
+                    }
                 }
             }
         } else if in_settings || style != Experience::Windows7 {
             // Windows 7's menu is glass all the way to the edge and paints its own.
-            ui.painter().rect_filled(full, radius, fill);
+            for (part, corners) in around(full, radius, hole) {
+                ui.painter().rect_filled(part, corners, fill);
+            }
         }
         if look.native_corner.is_none() {
             ui.painter().rect_stroke(full.shrink(0.5), radius, Stroke::new(1.0, pal.line), StrokeKind::Inside);
@@ -830,6 +850,7 @@ impl Menu {
             RowKind::Copy(text) => Some(Intent::CopyAnswer(text.clone())),
             RowKind::Clip(text) => Some(Intent::CopyClip(text.clone())),
             RowKind::Output(id) => Some(Intent::UseOutput(id.clone())),
+            RowKind::Ask(question) => Some(Intent::Ask(question.clone())),
             RowKind::Quick(..) => None,
         };
         if let Some(intent) = &intent {
@@ -969,7 +990,11 @@ impl Menu {
             // What Enter would open: the selected result, or the first one when none is.
             let target = self.selected.or_else(|| self.nav.first().map(|n| n.id));
             let current = target.and_then(|id| self.rows.iter().find(|row| row.nav_id() == id)).map(|row| &row.kind);
-            let hint = if on_setting {
+            let hint = if self.ai.is_some() && self.ai_question().is_some() {
+                tr("Enter asks a follow-up, Esc goes back")
+            } else if matches!(current, Some(RowKind::Ask(_))) {
+                tr("Enter asks, Esc clears")
+            } else if on_setting {
                 tr("Enter applies, Down, then left and right adjusts, Right-click for more, Esc clears")
             } else if matches!(current, Some(RowKind::Person(_))) {
                 tr("Enter starts a Teams chat, Esc clears")

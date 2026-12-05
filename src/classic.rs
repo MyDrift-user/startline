@@ -26,6 +26,11 @@ impl Menu {
 
     /// A scrolling part of a layout.
     pub(crate) fn scroll_in(&mut self, ui: &mut Ui, rect: Rect, salt: &str, draw: impl FnOnce(&mut Menu, &mut Ui)) {
+        // An answer from the AI takes the place of the results, in every look: ai_view.rs shows it there.
+        if self.ai.is_some() && (salt == "results" || (salt == "body" && !self.query.trim().is_empty())) {
+            self.ai_area = Some(rect);
+            return;
+        }
         let mut child = ui.new_child(UiBuilder::new().max_rect(rect).layout(Layout::top_down(Align::Min)));
         child.set_clip_rect(rect.expand(1.0));
         quiet_scroll(&mut child, ScrollArea::vertical().id_salt(salt).auto_shrink([false, false]), Id::unique(("bar", salt)), |ui| {
