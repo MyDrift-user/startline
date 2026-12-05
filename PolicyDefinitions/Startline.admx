@@ -41,6 +41,9 @@
     <category name="Microsoft365" displayName="$(string.Cat_Microsoft365)">
       <parentCategory ref="Startline"/>
     </category>
+    <category name="Ai" displayName="$(string.Cat_Ai)">
+      <parentCategory ref="Startline"/>
+    </category>
     <category name="Updates" displayName="$(string.Cat_Updates)">
       <parentCategory ref="Startline"/>
     </category>
@@ -78,6 +81,9 @@
       <parentCategory ref="Rec_Startline"/>
     </category>
     <category name="Rec_Microsoft365" displayName="$(string.Cat_Microsoft365)">
+      <parentCategory ref="Rec_Startline"/>
+    </category>
+    <category name="Rec_Ai" displayName="$(string.Cat_Ai)">
       <parentCategory ref="Rec_Startline"/>
     </category>
     <category name="Rec_Updates" displayName="$(string.Cat_Updates)">
@@ -2036,6 +2042,134 @@
         <text id="Value" valueName="M365TenantId" required="true"/>
       </elements>
     </policy>
+    <policy name="AiAssistant" class="Both" displayName="$(string.P_AiAssistant)" explainText="$(string.E_AiAssistant)" key="Software\Policies\Startline" valueName="AiAssistant">
+      <parentCategory ref="Ai"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="Rec_AiAssistant" class="Both" displayName="$(string.P_AiAssistant)" explainText="$(string.R_AiAssistant)" key="Software\Policies\Startline\Recommended" valueName="AiAssistant">
+      <parentCategory ref="Rec_Ai"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="AiKeyword" class="Both" displayName="$(string.P_AiKeyword)" explainText="$(string.E_AiKeyword)" presentation="$(presentation.P_AiKeyword)" key="Software\Policies\Startline">
+      <parentCategory ref="Ai"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <elements>
+        <text id="Value" valueName="AiKeyword" required="true"/>
+      </elements>
+    </policy>
+    <policy name="Rec_AiKeyword" class="Both" displayName="$(string.P_AiKeyword)" explainText="$(string.R_AiKeyword)" presentation="$(presentation.P_AiKeyword)" key="Software\Policies\Startline\Recommended">
+      <parentCategory ref="Rec_Ai"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <elements>
+        <text id="Value" valueName="AiKeyword" required="true"/>
+      </elements>
+    </policy>
+    <policy name="AiAskRow" class="Both" displayName="$(string.P_AiAskRow)" explainText="$(string.E_AiAskRow)" key="Software\Policies\Startline" valueName="AiAskRow">
+      <parentCategory ref="Ai"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="Rec_AiAskRow" class="Both" displayName="$(string.P_AiAskRow)" explainText="$(string.R_AiAskRow)" key="Software\Policies\Startline\Recommended" valueName="AiAskRow">
+      <parentCategory ref="Rec_Ai"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="AiProfiles" class="Both" displayName="$(string.P_AiProfiles)" explainText="$(string.E_AiProfiles)" presentation="$(presentation.P_AiProfiles)" key="Software\Policies\Startline" valueName="AiProfiles">
+      <parentCategory ref="Ai"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <delete/>
+      </disabledValue>
+      <elements>
+        <list id="Value" key="Software\Policies\Startline\AiProfiles" valuePrefix="" expandable="true"/>
+      </elements>
+    </policy>
+    <policy name="Rec_AiProfiles" class="Both" displayName="$(string.P_AiProfiles)" explainText="$(string.R_AiProfiles)" presentation="$(presentation.P_AiProfiles)" key="Software\Policies\Startline\Recommended" valueName="AiProfiles">
+      <parentCategory ref="Rec_Ai"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <delete/>
+      </disabledValue>
+      <elements>
+        <list id="Value" key="Software\Policies\Startline\Recommended\AiProfiles" valuePrefix="" expandable="true"/>
+      </elements>
+    </policy>
+    <policy name="AiDefaultProfile" class="Both" displayName="$(string.P_AiDefaultProfile)" explainText="$(string.E_AiDefaultProfile)" presentation="$(presentation.P_AiDefaultProfile)" key="Software\Policies\Startline">
+      <parentCategory ref="Ai"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <elements>
+        <text id="Value" valueName="AiDefaultProfile" required="true"/>
+      </elements>
+    </policy>
+    <policy name="Rec_AiDefaultProfile" class="Both" displayName="$(string.P_AiDefaultProfile)" explainText="$(string.R_AiDefaultProfile)" presentation="$(presentation.P_AiDefaultProfile)" key="Software\Policies\Startline\Recommended">
+      <parentCategory ref="Rec_Ai"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <elements>
+        <text id="Value" valueName="AiDefaultProfile" required="true"/>
+      </elements>
+    </policy>
+    <policy name="AiApiKey" class="Both" displayName="$(string.P_AiApiKey)" explainText="$(string.E_AiApiKey)" presentation="$(presentation.P_AiApiKey)" key="Software\Policies\Startline">
+      <parentCategory ref="Ai"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <elements>
+        <text id="Value" valueName="AiApiKey" required="true"/>
+      </elements>
+    </policy>
+    <policy name="Rec_AiApiKey" class="Both" displayName="$(string.P_AiApiKey)" explainText="$(string.R_AiApiKey)" presentation="$(presentation.P_AiApiKey)" key="Software\Policies\Startline\Recommended">
+      <parentCategory ref="Rec_Ai"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <elements>
+        <text id="Value" valueName="AiApiKey" required="true"/>
+      </elements>
+    </policy>
+    <policy name="AiOwnProfiles" class="Both" displayName="$(string.P_AiOwnProfiles)" explainText="$(string.E_AiOwnProfiles)" key="Software\Policies\Startline" valueName="AiOwnProfiles">
+      <parentCategory ref="Ai"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
+    <policy name="AiWebSearch" class="Both" displayName="$(string.P_AiWebSearch)" explainText="$(string.E_AiWebSearch)" key="Software\Policies\Startline" valueName="AiWebSearch">
+      <parentCategory ref="Ai"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <enabledValue>
+        <decimal value="1"/>
+      </enabledValue>
+      <disabledValue>
+        <decimal value="0"/>
+      </disabledValue>
+    </policy>
     <policy name="AutomaticUpdates" class="Both" displayName="$(string.P_AutomaticUpdates)" explainText="$(string.E_AutomaticUpdates)" key="Software\Policies\Startline" valueName="AutomaticUpdates">
       <parentCategory ref="Updates"/>
       <supportedOn ref="SUPPORTED_Startline"/>
@@ -2535,6 +2669,44 @@
           </falseValue>
         </boolean>
         <boolean id="Setting_PowerMode" valueName="Allow_Setting_PowerMode">
+          <trueValue>
+            <decimal value="1"/>
+          </trueValue>
+          <falseValue>
+            <decimal value="0"/>
+          </falseValue>
+        </boolean>
+      </elements>
+    </policy>
+    <policy name="AiProviders" class="Both" displayName="$(string.P_AiProviders)" explainText="$(string.E_AiProviders)" presentation="$(presentation.P_AiProviders)" key="Software\Policies\Startline">
+      <parentCategory ref="Ai"/>
+      <supportedOn ref="SUPPORTED_Startline"/>
+      <elements>
+        <boolean id="AiProvider_Anthropic" valueName="Allow_AiProvider_Anthropic">
+          <trueValue>
+            <decimal value="1"/>
+          </trueValue>
+          <falseValue>
+            <decimal value="0"/>
+          </falseValue>
+        </boolean>
+        <boolean id="AiProvider_OpenAI" valueName="Allow_AiProvider_OpenAI">
+          <trueValue>
+            <decimal value="1"/>
+          </trueValue>
+          <falseValue>
+            <decimal value="0"/>
+          </falseValue>
+        </boolean>
+        <boolean id="AiProvider_OpenRouter" valueName="Allow_AiProvider_OpenRouter">
+          <trueValue>
+            <decimal value="1"/>
+          </trueValue>
+          <falseValue>
+            <decimal value="0"/>
+          </falseValue>
+        </boolean>
+        <boolean id="AiProvider_Compatible" valueName="Allow_AiProvider_Compatible">
           <trueValue>
             <decimal value="1"/>
           </trueValue>

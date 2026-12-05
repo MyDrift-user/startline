@@ -293,6 +293,19 @@ pub struct Config {
     pub calendar_panel: bool,
     /// Calendars subscribed to by their address, as "Name|Address" or "Name|Address|User name".
     pub calendars: Vec<String>,
+
+    // AI: questions answered by a provider the person sets up, off until they or an administrator turn it on.
+    pub ai: bool,
+    /// What a search starts with to be a question for the AI.
+    pub ai_keyword: String,
+    /// An "Ask" row under ordinary results.
+    pub ai_ask_row: bool,
+    /// Profiles as "Name|provider|model|address|web"; their keys are kept encrypted apart.
+    pub ai_profiles: Vec<String>,
+    /// The profile questions go to, by name.
+    pub ai_default: String,
+    /// An organization's API key for its own profiles. Only ever from Group Policy, never saved.
+    pub ai_org_key: String,
     /// An organization's own app registration; empty uses the one built in.
     pub m365_client_id: String,
     /// Only accounts of this tenant may sign in; empty lets any work or school account.
@@ -418,6 +431,12 @@ impl Default for Config {
             m365_mail: false,
             calendar_panel: true,
             calendars: Vec::new(),
+            ai: false,
+            ai_keyword: "?".into(),
+            ai_ask_row: false,
+            ai_profiles: Vec::new(),
+            ai_default: String::new(),
+            ai_org_key: String::new(),
             m365_client_id: String::new(),
             m365_tenant: String::new(),
             m365_account_id: String::new(),
@@ -491,6 +510,7 @@ impl Config {
         // the settings file by an earlier copy isn't an organization's, and isn't kept.
         self.m365_client_id.clear();
         self.m365_tenant.clear();
+        self.ai_org_key.clear();
     }
 
     /// `kind_of` tells what a place sits on, without touching the disk.

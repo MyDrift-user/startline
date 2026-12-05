@@ -191,11 +191,11 @@ fn secrets_file() -> std::path::PathBuf {
     crate::config::data_dir().join("calendar-passwords.bin")
 }
 
-fn read_sealed<T: serde::de::DeserializeOwned + Default>(path: &std::path::Path) -> T {
+pub(crate) fn read_sealed<T: serde::de::DeserializeOwned + Default>(path: &std::path::Path) -> T {
     std::fs::read(path).ok().and_then(|sealed| crate::m365::auth::unprotect(&sealed)).and_then(|plain| serde_json::from_slice(&plain).ok()).unwrap_or_default()
 }
 
-fn write_sealed<T: serde::Serialize>(path: &std::path::Path, value: &T) {
+pub(crate) fn write_sealed<T: serde::Serialize>(path: &std::path::Path, value: &T) {
     if let Some(sealed) = serde_json::to_vec(value).ok().and_then(|plain| crate::m365::auth::protect(&plain)) {
         let _ = std::fs::write(path, sealed);
     }

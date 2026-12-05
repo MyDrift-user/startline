@@ -214,6 +214,7 @@ fn list_mut<'a>(cfg: &'a mut Config, field: &str) -> Option<&'a mut Vec<String>>
         "/excluded_exts" => Some(&mut cfg.excluded_exts),
         "/skip_patterns" => Some(&mut cfg.skip_patterns),
         "/calendars" => Some(&mut cfg.calendars),
+        "/ai_profiles" => Some(&mut cfg.ai_profiles),
         _ => None,
     }
 }
@@ -359,7 +360,7 @@ impl Parsed {
                             "/excluded_exts" => file_type(i),
                             // a regular expression's own % and \ mean something; a bookmark's parts are filled in one by one;
                             // a calendar's address can hold a % of its own
-                            "/skip_patterns" | "/bookmarks" | "/calendars" => i.to_string(),
+                            "/skip_patterns" | "/bookmarks" | "/calendars" | "/ai_profiles" => i.to_string(),
                             _ => expand(i),
                         })
                         .collect();
