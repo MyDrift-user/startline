@@ -34,6 +34,7 @@ mod search;
 mod search_page;
 mod setting_list;
 mod settings;
+mod shortcuts;
 mod sqlite;
 mod styles;
 mod system;

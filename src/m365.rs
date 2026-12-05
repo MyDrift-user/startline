@@ -172,14 +172,7 @@ pub fn admin_consent_link(cfg: &Config) -> Option<String> {
 
 /// Whether the Teams app is there to take msteams: links.
 pub fn teams_installed() -> bool {
-    use windows::Win32::System::Registry::{HKEY, HKEY_CLASSES_ROOT, KEY_READ, RegCloseKey, RegOpenKeyExW};
-    let name = crate::platform::wide("msteams");
-    let mut key = HKEY::default();
-    let found = unsafe { RegOpenKeyExW(HKEY_CLASSES_ROOT, windows::core::PCWSTR(name.as_ptr()), None, KEY_READ, &mut key) }.is_ok();
-    if found {
-        let _ = unsafe { RegCloseKey(key) };
-    }
-    found
+    crate::platform::has_protocol("msteams")
 }
 
 /// A Teams address, opened in the Teams app when it's there and in the browser otherwise.

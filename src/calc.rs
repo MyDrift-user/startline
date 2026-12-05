@@ -184,6 +184,10 @@ fn math(lang: Lang, text: &str, rates: Option<&'static dyn Rates>) -> Option<Ans
     // Something to work out: a digit, or a conversion such as "usd to chf" or "mile in km".
     let fend_text = for_fend(text);
     let converts = fend_text.split_whitespace().any(|w| w == "to");
+    // Numbers side by side with nothing between them are a phone number or an id, not a product: "079 555 12 34".
+    if fend_text.split_whitespace().count() > 1 && fend_text.split_whitespace().all(|w| w.chars().any(|c| c.is_ascii_digit()) && w.chars().all(|c| c.is_ascii_digit() || c == '+')) {
+        return None;
+    }
     if !text.chars().any(|c| c.is_ascii_digit()) && !converts {
         return None;
     }
@@ -420,7 +424,7 @@ mod tests {
         assert_eq!(value("255 to hex"), Some("ff".into()));
         assert_eq!(value("2^64"), Some("18446744073709551616".into()), "exact, however big");
         assert_eq!(shown("12 * 1000"), Some("= 12,000".into()));
-        for search in ["42", "-5", "report 2024", "notepad", "c++", "3d print", "1/2 note", "x", "e", "pi", "*.pdf", "5 km", "1 / 0", "2 in 1", "win 11", "q3 2026"] {
+        for search in ["42", "-5", "report 2024", "notepad", "c++", "3d print", "1/2 note", "x", "e", "pi", "*.pdf", "5 km", "1 / 0", "2 in 1", "win 11", "q3 2026", "079 555 12 34", "+41 44 123 45 67"] {
             assert_eq!(answer_in(Lang::En, search, &now(), None), None, "{search}");
         }
         assert_eq!(answer_in(Lang::En, "9^9^9^9^9", &now(), None), None, "gives up rather than hang");

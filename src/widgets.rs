@@ -238,6 +238,37 @@ pub fn path_galley(ui: &Ui, path: &str, font: FontId, color: Color32, max_width:
 }
 
 /// The name with the typed words picked out in the accent color.
+/// Where a typed word shows in a lower-cased name, the way matching.rs finds it: at the start of a word first, then a
+/// piece of two letters or more anywhere, then as the first letters of the words ("vsc" in Visual Studio Code). A
+/// single letter in the middle of a word isn't what was matched, so it isn't marked.
+pub fn token_marks(lowered: &str, token: &str) -> Vec<(usize, usize)> {
+    let word_start = |at: usize| at == 0 || !lowered[..at].chars().next_back().is_some_and(char::is_alphanumeric);
+    let found: Vec<usize> = lowered.match_indices(token).map(|(at, _)| at).collect();
+    if let Some(&at) = found.iter().find(|&&at| word_start(at)) {
+        return vec![(at, at + token.len())];
+    }
+    if token.chars().count() >= 2 {
+        if let Some(&at) = found.first() {
+            return vec![(at, at + token.len())];
+        }
+    }
+    // Initials: each letter of the word starts a word of the name, in order.
+    let starts: Vec<(usize, char)> = lowered.char_indices().filter(|(at, c)| c.is_alphanumeric() && word_start(*at)).collect();
+    let mut marks = Vec::new();
+    let mut next = 0;
+    for letter in token.chars() {
+        match starts[next..].iter().position(|(_, c)| *c == letter) {
+            Some(offset) => {
+                let (at, c) = starts[next + offset];
+                marks.push((at, at + c.len_utf8()));
+                next += offset + 1;
+            }
+            None => return Vec::new(),
+        }
+    }
+    if token.chars().count() >= 2 { marks } else { Vec::new() }
+}
+
 pub fn highlighted_galley(ui: &Ui, text: &str, tokens: &[String], font: FontId, color: Color32, accent: Color32, max_width: f32) -> Arc<Galley> {
     let lowered = crate::matching::lower(text);
     let mut job = LayoutJob::default();
@@ -247,10 +278,8 @@ pub fn highlighted_galley(ui: &Ui, text: &str, tokens: &[String], font: FontId, 
     // Lowercasing can change byte positions in rare alphabets; then there is nothing safe to pick out.
     let mut marks: Vec<(usize, usize)> = Vec::new();
     if lowered.len() == text.len() {
-        for token in tokens.iter().filter(|t| !t.starts_with("ext:")) {
-            if let Some(pos) = lowered.find(token.as_str()) {
-                marks.push((pos, pos + token.len()));
-            }
+        for token in tokens.iter().filter(|t| !t.is_empty() && !t.starts_with("ext:")) {
+            marks.extend(token_marks(&lowered, token));
         }
         marks.sort_unstable();
     }
@@ -729,6 +758,17 @@ pub fn save_png(path: &std::path::Path, image: &ColorImage) -> Result<(), Box<dy
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_what_was_matched_is_marked() {
+        let marks = |name: &str, token: &str| token_marks(&crate::matching::lower(name), token);
+        assert_eq!(marks("Downloads", "load"), [(4, 8)], "a piece of a name");
+        assert_eq!(marks("Microsoft Word", "w"), [(10, 11)], "a single letter at the start of a word");
+        assert!(marks("Downloads", "w").is_empty(), "not one in the middle of a word");
+        assert_eq!(marks("Visual Studio Code", "vsc"), [(0, 1), (7, 8), (14, 15)], "initials");
+        assert_eq!(marks("Paint 3D", "3d"), [(6, 8)]);
+        assert!(marks("Notepad", "xyz").is_empty());
+    }
 
     #[test]
     fn a_scroll_bar_shows_while_scrolling_and_away_from_the_top() {

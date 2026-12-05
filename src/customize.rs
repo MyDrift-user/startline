@@ -169,10 +169,11 @@ pub(crate) fn page_header(ui: &mut Ui, title: &str, about: &str, pal: Pal) {
     ui.add_space(14.0);
 }
 
-pub(crate) fn heading(ui: &mut Ui, text: &str, pal: Pal) {
+pub(crate) fn heading(ui: &mut Ui, text: &str, pal: Pal) -> Response {
     ui.add_space(4.0);
-    ui.label(RichText::new(text).font(semibold(13.5)).color(pal.text));
+    let label = ui.label(RichText::new(text).font(semibold(13.5)).color(pal.text));
     ui.add_space(4.0);
+    label
 }
 
 /// A group of settings on one raised panel.
@@ -197,18 +198,19 @@ fn row_with_room<R>(ui: &mut Ui, title: &str, about: &str, room: f32, pal: Pal, 
         ui.set_min_height(34.0);
         // The words keep to their side and wrap there, so a long title in German or Italian never runs under the control.
         // A short title on its own stays one line, centered beside the control.
+        // What a setting does is in its tooltip, so a page reads as a list of settings rather than a wall of text.
         let fits = ui.painter().layout_no_wrap(title.to_string(), FontId::proportional(13.5), pal.text).size().x <= room;
-        if about.is_empty() && fits {
-            ui.label(RichText::new(title).size(13.5).color(pal.text));
+        let label = if fits {
+            ui.label(RichText::new(title).size(13.5).color(pal.text))
         } else {
             ui.vertical(|ui| {
                 ui.set_max_width(room);
-                ui.spacing_mut().item_spacing.y = 2.0;
-                ui.add(Label::new(RichText::new(title).size(13.5).color(pal.text)).wrap());
-                if !about.is_empty() {
-                    ui.add(Label::new(RichText::new(about).size(12.0).color(pal.sub)).wrap());
-                }
-            });
+                ui.add(Label::new(RichText::new(title).size(13.5).color(pal.text)).wrap())
+            })
+            .inner
+        };
+        if !about.is_empty() {
+            label.on_hover_text(about);
         }
         ui.with_layout(Layout::right_to_left(Align::Center), control).inner
     })
@@ -496,7 +498,7 @@ impl Preset {
 
     pub fn apply(self, cfg: &mut Config) {
         // Today and Mail aren't part of a look: they stay where and as the person had them.
-        let kept: Vec<Section> = cfg.sections.iter().filter(|s| matches!(s.kind, SectionKind::Today | SectionKind::Mail)).cloned().collect();
+        let kept: Vec<Section> = cfg.sections.iter().filter(|s| matches!(s.kind, SectionKind::Today | SectionKind::Mail | SectionKind::Actions)).cloned().collect();
         let sections = |recent: bool| {
             [(SectionKind::Pinned, true), (SectionKind::Recent, recent), (SectionKind::Frequent, false), (SectionKind::AllApps, false)].into_iter().map(|(kind, visible)| Section { kind, visible }).chain(kept.iter().cloned()).collect::<Vec<_>>()
         };
@@ -543,7 +545,7 @@ fn start_menu(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
     page_header(ui, tr("Start menu"), tr("What the menu shows, and for the Startline look, where and how it opens."), pal);
     let policy = menu.policy.clone();
     two_columns(menu, ui, |menu, ui| {
-        heading(ui, tr("What it shows"), pal);
+        heading(ui, tr("What it shows"), pal).on_hover_text(tr("Drag the handles to change the order."));
         policy.lock(ui, &["Sections"], |ui| card(ui, pal, |ui| { // i18n-ignore: policy name
             drag_rows(ui, Id::unique("start-sections"), &mut menu.cfg.sections, 34.0, pal, |ui, section: &mut Section| {
                 let label = ui.label(RichText::new(section.kind.label()).size(13.5).color(pal.text));
@@ -555,7 +557,6 @@ fn start_menu(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
                 });
             });
         }));
-        note(ui, tr("Drag the handles to change the order."), pal);
         ui.add_space(10.0);
         heading(ui, tr("How much"), pal);
         card(ui, pal, |ui| {
@@ -573,6 +574,26 @@ fn start_menu(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
             policy.lock(ui, &["MediaCovers"], |ui| ui.add_enabled_ui(on, |ui| switch_row(ui, tr("Show the cover"), tr("The album or video picture beside it."), &mut menu.cfg.media_cover, pal)));
         });
         calendars_card(menu, ui, pal);
+        heading(ui, tr("Quick actions"), pal);
+        policy.lock(ui, &["QuickActions"], |ui| card(ui, pal, |ui| {
+            for shortcut in crate::shortcuts::ALL {
+                let mut on = menu.cfg.quick_actions.iter().any(|id| id.eq_ignore_ascii_case(shortcut.id));
+                let before = on;
+                ui.horizontal(|ui| {
+                    ui.set_min_height(30.0);
+                    ui.label(RichText::new(shortcut.glyph.to_string()).font(icon_font(14.0)).color(pal.sub));
+                    ui.label(RichText::new(tr(shortcut.name)).size(13.5).color(pal.text)).on_hover_text(tr(shortcut.tip));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| switch(ui, &mut on, pal));
+                });
+                if on != before {
+                    if on {
+                        menu.cfg.quick_actions.push(shortcut.id.to_string());
+                    } else {
+                        menu.cfg.quick_actions.retain(|id| !id.eq_ignore_ascii_case(shortcut.id));
+                    }
+                }
+            }
+        }));
     }, |menu, ui| {
         if pal.style != Experience::Startline {
             heading(ui, tr("Where it opens"), pal);

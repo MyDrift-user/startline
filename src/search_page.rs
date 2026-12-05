@@ -142,15 +142,19 @@ pub(crate) fn switch_line(ui: &mut Ui, title: &str, about: &str, value: &mut boo
     let width = ui.available_width();
     ui.horizontal(|ui| {
         ui.set_min_height(34.0);
-        if about.is_empty() {
-            ui.label(RichText::new(title).size(13.5).color(pal.text));
+        // What a setting does is in its tooltip, so a page reads as a list of switches rather than a wall of text.
+        // One line sits level with the switch; a long title in another language wraps on its side of it.
+        let label = if ui.painter().layout_no_wrap(title.to_string(), FontId::proportional(13.5), pal.text).size().x <= width - 70.0 {
+            ui.label(RichText::new(title).size(13.5).color(pal.text))
         } else {
             ui.vertical(|ui| {
                 ui.set_max_width(width - 70.0);
-                ui.spacing_mut().item_spacing.y = 2.0;
-                ui.label(RichText::new(title).size(13.5).color(pal.text));
-                ui.label(RichText::new(about).size(12.0).color(pal.sub));
-            });
+                ui.add(Label::new(RichText::new(title).size(13.5).color(pal.text)).wrap())
+            })
+            .inner
+        };
+        if !about.is_empty() {
+            label.on_hover_text(about);
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| switch(ui, value, pal));
     });
@@ -313,8 +317,6 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
     } else {
         crate::trn!(menu.file_count(), "{n} file or folder ready to search", "{n} files and folders ready to search")
     };
-    ui.label(RichText::new(line).size(13.0).color(pal.text));
-    ui.add_space(8.0);
 
     let drives = menu.scope_ui.drives.lock().unwrap().clone();
     let autos = auto_roots(menu.cfg.auto_network, menu.cfg.auto_removable);
@@ -333,8 +335,7 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
     // The administrator's folders never found only add to people's own: they can still untick folders.
     const WHERE: [&str; 1] = ["SearchFolders"];
     two_columns(menu, ui, |menu, ui| {
-    heading(ui, tr("Where to search"), pal);
-    ui.label(RichText::new(tr("Tick what you want searched. Open a folder with its arrow to leave out what's inside.")).size(12.5).color(pal.sub));
+    heading(ui, tr("Where to search"), pal).on_hover_text(format!("{line}\n{}", tr("Tick what you want searched. Open a folder with its arrow to leave out what's inside.")));
     ui.add_space(3.0);
     policy.lock(ui, &WHERE, |ui| card(ui, pal, |ui| {
         if let Some(home) = &home {
@@ -406,7 +407,7 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
         policy.lock(ui, &["SearchShowHelp"], |ui| switch_line(ui, tr("Help button (?) in the search box"), tr("Shows what you can type: \"exact text\", wildcards, -without, ext:, kind:, size:, modified: and regular expressions."), &mut menu.cfg.show_search_help, pal));
         policy.lock(ui, &["SearchFileTypeButtons"], |ui| switch_line(ui, tr("File type buttons"), tr("Narrow the results to one kind of file."), &mut menu.cfg.show_file_buttons, pal));
         policy.lock(ui, &["SearchShowTime"], |ui| switch_line(ui, tr("How long a search took"), "", &mut menu.cfg.show_timing, pal));
-        policy.lock(ui, &["SearchShowHints"], |ui| switch_line(ui, tr("Keyboard hints under the results"), "", &mut menu.cfg.show_search_hints, pal));
+        policy.lock(ui, &["SearchShowHints"], |ui| switch_line(ui, tr("Keyboard hints on the results"), "", &mut menu.cfg.show_search_hints, pal));
     });
     }, |menu, ui| {
     heading(ui, tr("Never found"), pal);
@@ -475,14 +476,17 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
                 Category::Bookmarks => menu.cfg.bookmarks_search,
                 _ => true,
             };
-            let (mut listed, hidden): (Vec<ResultKind>, Vec<ResultKind>) = menu.cfg.results.iter().partition(|r| shown(r.kind));
+            let mut listed: Vec<ResultKind> = menu.cfg.results.iter().filter(|r| shown(r.kind)).copied().collect();
             drag_rows(ui, Id::unique("result-order"), &mut listed, 34.0, pal, |ui, result: &mut ResultKind| {
                 ui.label(RichText::new(result.kind.label()).size(13.5).color(if result.on { pal.text } else { pal.sub }));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| switch(ui, &mut result.on, pal));
             });
-            listed.extend(hidden);
-            if listed != menu.cfg.results {
-                menu.cfg.results = listed;
+            // The kinds not listed keep their own places: putting them at the end once moved bookmarks, people and mail
+            // behind the web search for good, just by opening this page while they were off.
+            let mut moved = listed.into_iter();
+            let merged: Vec<ResultKind> = menu.cfg.results.iter().map(|r| if shown(r.kind) { moved.next().unwrap_or(*r) } else { *r }).collect();
+            if merged != menu.cfg.results {
+                menu.cfg.results = merged;
             }
         });
         ui.add_space(4.0);

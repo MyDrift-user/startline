@@ -167,7 +167,7 @@ fn color(text: &str) -> Option<[u8; 3]> {
 }
 
 fn sections_of(items: &[String]) -> Vec<Section> {
-    let known = [("pinned", SectionKind::Pinned), ("recent", SectionKind::Recent), ("frequent", SectionKind::Frequent), ("allapps", SectionKind::AllApps), ("today", SectionKind::Today), ("mail", SectionKind::Mail)];
+    let known = [("pinned", SectionKind::Pinned), ("recent", SectionKind::Recent), ("frequent", SectionKind::Frequent), ("allapps", SectionKind::AllApps), ("today", SectionKind::Today), ("mail", SectionKind::Mail), ("actions", SectionKind::Actions)];
     let mut sections: Vec<Section> = Vec::new();
     for item in items {
         let wanted = item.trim().to_lowercase();

@@ -445,6 +445,13 @@ fn send_strokes(inputs: &[INPUT]) {
     unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) };
 }
 
+/// Presses Start with another key for the window in front, as Windows' own shortcuts expect: Start + V for the
+/// clipboard history, Start + . for emoji. The keyboard watcher knows these as its own and lets them through.
+pub fn press_start_with(vk: u16) {
+    let win = VK_LWIN.0;
+    press_keys(&[(win, false), (vk, false), (vk, true), (win, true)]);
+}
+
 fn press_keys(keys: &[(u16, bool)]) {
     let inputs: Vec<INPUT> = keys.iter().map(|&(vk, up)| stroke(vk, up, 0, false)).collect();
     send_strokes(&inputs);
@@ -1295,6 +1302,24 @@ fn cut_to_shape(hwnd: HWND, shape: Shape, width: i32, height: i32, scale: f32) {
 }
 
 /// Where the window is, and the monitor it's on, in pixels: for Mica, which lines the desktop picture up behind it.
+/// The work area of the monitor the pointer is on, in points at its scale: left, top, width, height.
+pub fn work_area_points() -> Option<[f32; 4]> {
+    unsafe {
+        let mut cursor = POINT::default();
+        let _ = GetCursorPos(&mut cursor);
+        let monitor = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
+        let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if !GetMonitorInfoW(monitor, &mut info).as_bool() {
+            return None;
+        }
+        let (mut dpi_x, mut dpi_y) = (96u32, 96u32);
+        let _ = GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y);
+        let scale = dpi_x as f32 / 96.0;
+        let r = info.rcWork;
+        Some([r.left as f32 / scale, r.top as f32 / scale, (r.right - r.left) as f32 / scale, (r.bottom - r.top) as f32 / scale])
+    }
+}
+
 pub fn window_and_monitor(raw: isize) -> Option<(RECT, RECT)> {
     let hwnd = HWND(raw as *mut c_void);
     unsafe {

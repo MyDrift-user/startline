@@ -190,14 +190,15 @@ impl Menu {
         }
         if self.cfg.show_regex_switch {
             let area = slot(&mut x);
-            let on = self.cfg.regex_search;
+            let on = self.regex_on();
             let response = ui.interact(area, Id::unique("search-regex"), Sense::click());
             self.paint_box_button(ui, area, response.hovered(), on, pal);
             let ink = if on { pal.accent } else { pal.sub };
             ui.painter().text(area.center() - vec2(0.0, ink_nudge(12.0)), Align2::CENTER_CENTER, ".*", FontId::monospace(12.0), ink);
             let tip = if on { tr("Regular expression: on. The whole search is one pattern.") } else { tr("Regular expression: off") };
             if response.on_hover_text(tip).clicked() {
-                self.cfg.regex_search = !on;
+                // For this search only: the next time the menu opens, searches are as Settings has them again.
+                self.regex_now = Some(!on);
                 self.query_changed();
             }
         }
@@ -236,6 +237,7 @@ impl Menu {
             .text_color(pal.text)
             .desired_width(edit_rect.width());
         let response = text_box(ui, Some(edit_rect), edit);
+        let response = if self.ai.is_some() && self.cfg.show_search_hints { response.on_hover_text(tr("Enter asks a follow-up, Esc goes back")) } else { response };
         if self.options.demo_text_menu && self.is_shot() {
             let menu_id = response.id.with("popup");
             if !Popup::is_id_open(ui.ctx(), menu_id) {
@@ -339,6 +341,7 @@ impl Menu {
                 }
                 SectionKind::Today => self.draw_today(ui, pal),
                 SectionKind::Mail => self.draw_mail(ui, pal),
+                SectionKind::Actions => self.draw_shortcuts(ui, pal),
             }
             ui.add_space(8.0);
         }
@@ -492,9 +495,9 @@ impl Menu {
                     ui.painter().text(rect.center(), Align2::CENTER_CENTER, letter, semibold(rect.height() * 0.5), pal.sub);
                 }
             },
+            // A plain symbol, as Windows draws its own: no tinted box around it.
             Icon::Glyph(glyph) => {
-                ui.painter().rect_filled(rect, rect.width() * 0.22, mix(pal.surface, pal.accent, 0.20));
-                ui.painter().text(rect.center(), Align2::CENTER_CENTER, *glyph, icon_font(rect.height() * 0.56), pal.text);
+                ui.painter().text(rect.center(), Align2::CENTER_CENTER, *glyph, icon_font(rect.height() * 0.68), pal.text);
             }
             Icon::Site { url, glyph } => match self.favicon_texture(ui.ctx(), url) {
                 Some(texture) => {
@@ -533,6 +536,8 @@ impl Menu {
         let (rect, _) = ui.allocate_exact_size(vec2(width, if compact { 38.0 } else { 50.0 }), Sense::hover());
         let nav_id = Id::unique(("quick", id));
         let response = ui.interact(rect, nav_id, Sense::click());
+        let hint = self.keys_hint(row);
+        let response = if hint.is_empty() { response } else { response.on_hover_text(hint) };
         self.nav_next.push(NavEntry { id: nav_id, rect, kind: NavKind::Quick(id, want) });
         let selected = self.selected == Some(nav_id);
         if selected && self.scroll_to_selected {
@@ -802,7 +807,7 @@ impl Menu {
             ui.add_space(6.0);
             ui.label(RichText::new(crate::trf!("This regular expression can't be used: {error}", error = error)).size(13.0).color(Color32::from_rgb(222, 120, 96)));
         }
-        if rows.is_empty() {
+        if rows.is_empty() && !self.providers.files.pending() {
             ui.add_space(30.0);
             ui.vertical_centered(|ui| {
                 ui.label(RichText::new(crate::trf!("Nothing found for \"{query}\"", query = self.query.trim())).size(14.0).color(pal.sub));
@@ -841,6 +846,8 @@ impl Menu {
         let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
         let id = row.nav_id();
         let response = ui.interact(rect, id, Sense::click());
+        let hint = self.keys_hint(row);
+        let response = if hint.is_empty() { response } else { response.on_hover_text(hint) };
         let intent = match &row.kind {
             RowKind::Open(target) => Some(Intent::Open { name: row.name.clone(), target: target.clone(), admin: false }),
             RowKind::Run(what) => Some(Intent::Run(*what)),
@@ -915,7 +922,11 @@ impl Menu {
         } else {
             text_width
         };
-        let name = highlighted_galley(ui, &shown_name, &self.tokens, FontId::proportional(14.0), name_color, mark, name_room);
+        // Only names the search was matched against show what matched: a web search, a question or a sum repeats the
+        // words, and picking letters out of "Search the web for" means nothing. A regular expression isn't its letters either.
+        let matched_by_name = !self.regex_on() && !matches!(&row.kind, RowKind::Web(_) | RowKind::Ask(_) | RowKind::Copy(_)) && !matches!(&row.kind, RowKind::Link(url) if url.starts_with("tel:"));
+        let tokens: &[String] = if matched_by_name { &self.tokens } else { &[] };
+        let name = highlighted_galley(ui, &shown_name, tokens, FontId::proportional(14.0), name_color, mark, name_room);
         if folder_after {
             let left = text_width - name.size().x - gap;
             if left >= 40.0 {
@@ -979,49 +990,34 @@ impl Menu {
         self.open_popup(pos2(anchor.right() - 248.0, anchor.top() - height - 4.0), entries);
     }
 
+    /// What Enter and the other keys do on a result, for its tooltip. Empty when the hints are switched off.
+    pub(crate) fn keys_hint(&self, row: &Row) -> &'static str {
+        if !self.cfg.show_search_hints {
+            return "";
+        }
+        match &row.kind {
+            RowKind::Ask(_) => tr("Enter asks, Esc clears"),
+            RowKind::Quick(..) => tr("Enter applies, Down, then left and right adjusts, Right-click for more, Esc clears"),
+            RowKind::Person(_) => tr("Enter starts a Teams chat, Esc clears"),
+            RowKind::Link(url) if url.starts_with("tel:") => tr("Enter calls, Esc clears"),
+            RowKind::Link(_) => tr("Enter opens the message, Esc clears"),
+            RowKind::Copy(_) => tr("Enter copies the result, Esc clears"),
+            RowKind::Clip(_) => tr("Enter copies it to the clipboard, Esc clears"),
+            RowKind::Output(_) => tr("Enter plays sound there, Esc clears"),
+            RowKind::Open(_) if row.category == Category::Bookmarks => tr("Enter opens the bookmark, right-click for more, Esc clears"),
+            RowKind::Web(_) | RowKind::Run(_) => tr("Enter opens, Esc clears"),
+            RowKind::Open(_) => match (self.policy.allows("Menu_RunAsAdmin"), self.policy.allows("Menu_OpenLocation")) {
+                (true, true) => tr("Enter opens, Ctrl+Enter as admin, Shift+Enter shows in folder, Esc clears"),
+                (true, false) => tr("Enter opens, Ctrl+Enter as admin, Esc clears"),
+                (false, true) => tr("Enter opens, Shift+Enter shows in folder, Esc clears"),
+                (false, false) => tr("Enter opens, Esc clears"),
+            },
+        }
+    }
+
     fn draw_footer(&mut self, ui: &mut Ui, rect: Rect, pal: Pal) {
         // In the middle of the darker band in Windows 11, which reaches down to the window edge.
         let center = rect.center().y + if pal.style == Experience::Windows11 { 5.0 } else { 0.0 };
-        if !self.query.trim().is_empty() {
-            if !self.cfg.show_search_hints {
-                return;
-            }
-            let on_setting = self.selected_entry().is_some_and(|e| matches!(e.kind, NavKind::Quick(..)));
-            // What Enter would open: the selected result, or the first one when none is.
-            let target = self.selected.or_else(|| self.nav.first().map(|n| n.id));
-            let current = target.and_then(|id| self.rows.iter().find(|row| row.nav_id() == id)).map(|row| &row.kind);
-            let hint = if self.ai.is_some() && self.ai_question().is_some() {
-                tr("Enter asks a follow-up, Esc goes back")
-            } else if matches!(current, Some(RowKind::Ask(_))) {
-                tr("Enter asks, Esc clears")
-            } else if on_setting {
-                tr("Enter applies, Down, then left and right adjusts, Right-click for more, Esc clears")
-            } else if matches!(current, Some(RowKind::Person(_))) {
-                tr("Enter starts a Teams chat, Esc clears")
-            } else if matches!(current, Some(RowKind::Link(_))) {
-                tr("Enter opens the message, Esc clears")
-            } else if matches!(current, Some(RowKind::Copy(_))) {
-                tr("Enter copies the result, Esc clears")
-            } else if matches!(current, Some(RowKind::Clip(_))) {
-                tr("Enter copies it to the clipboard, Esc clears")
-            } else if matches!(current, Some(RowKind::Output(_))) {
-                tr("Enter plays sound there, Esc clears")
-            } else if matches!(current, Some(RowKind::Open(_))) && self.rows.iter().find(|row| Some(row.nav_id()) == target).is_some_and(|row| row.category == Category::Bookmarks) {
-                tr("Enter opens the bookmark, right-click for more, Esc clears")
-            } else if matches!(current, Some(RowKind::Web(_) | RowKind::Run(_))) {
-                tr("Enter opens, Esc clears")
-            } else {
-                match (self.policy.allows("Menu_RunAsAdmin"), self.policy.allows("Menu_OpenLocation")) {
-                    (true, true) => tr("Enter opens, Ctrl+Enter as admin, Shift+Enter shows in folder, Esc clears"),
-                    (true, false) => tr("Enter opens, Ctrl+Enter as admin, Esc clears"),
-                    (false, true) => tr("Enter opens, Shift+Enter shows in folder, Esc clears"),
-                    (false, false) => tr("Enter opens, Esc clears"),
-                }
-            };
-            let galley = line_galley(ui, hint, FontId::proportional(12.0), pal.sub, rect.width());
-            ui.painter().galley(pos2(rect.left() + 4.0, center - galley.size().y / 2.0 - ink_nudge(12.0)), galley, pal.sub);
-            return;
-        }
         // Your picture and name are one button, opening what can be done with your account.
         let status = self.status_text();
         let label = if status.is_empty() { platform::user_name() } else { status };

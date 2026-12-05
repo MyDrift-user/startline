@@ -184,7 +184,7 @@ pub const T: &[(&str, &str)] = &[
     ("File type buttons", "Schaltflächen für Dateitypen"),
     ("Narrow the results to one kind of file.", "Schränken die Ergebnisse auf eine Art von Datei ein."),
     ("How long a search took", "Wie lange eine Suche gedauert hat"),
-    ("Keyboard hints under the results", "Tastaturhinweise unter den Ergebnissen"),
+    ("Keyboard hints on the results", "Tastaturhinweise auf den Ergebnissen"),
     // scope.rs
     ("App data", "App-Daten"),
     ("Settings and caches programs keep in AppData.", "Einstellungen und Caches, die Programme in AppData ablegen."),

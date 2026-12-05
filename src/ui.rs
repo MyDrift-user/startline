@@ -60,6 +60,8 @@ pub enum Intent {
     UseOutput(String),
     /// Sends a question to the AI, or a follow-up in the conversation shown.
     Ask(String),
+    /// One of the Quick actions section's actions, by id.
+    Shortcut(&'static str),
     AddBookmark { name: String, target: Target },
     /// Opens one of the person's own bookmarks in Settings, to change it.
     EditBookmark(usize),
@@ -190,6 +192,8 @@ pub struct Menu {
     /// Where the answer was last frame, which the menu leaves unpainted.
     pub(crate) ai_hole: Option<Rect>,
     pub(crate) ai_draft: Option<crate::ai_page::Draft>,
+    /// The regular expression switch in the search box, for the searches until the menu closes.
+    pub(crate) regex_now: Option<bool>,
     egui_ctx: Context,
     /// Whether the Teams app takes msteams: links, so chats and meetings open in it.
     pub(crate) teams_installed: bool,
@@ -338,6 +342,7 @@ impl Menu {
             ai_area: None,
             ai_hole: None,
             ai_draft: None,
+            regex_now: None,
             egui_ctx: ctx.clone(),
             teams_installed: crate::m365::teams_installed(),
             media: crate::media::Media::start(ctx.clone()),
@@ -429,6 +434,12 @@ impl Menu {
                     person(&format!("{} Rivera", menu.query.trim()), "Designer", "sam.rivera@contoso.com"), // i18n-ignore: example people for pictures
                 ];
                 menu.providers.people.show(crate::providers::people_rows(people));
+                // And mail holding the words, as Graph would find it.
+                menu.cfg.m365_mail = true;
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+                let message = |subject: String, from: &str, ago: u64| crate::m365::graph::Message { subject, from: from.into(), received: now - ago, web_link: "https://outlook.office.com/mail".into() };
+                let mail = vec![message(format!("{} budget review", menu.query.trim()), "Megan Bowen", 3600), message(format!("Re: {} offsite", menu.query.trim()), "Nestor Wilke", 26 * 3600)]; // i18n-ignore: example mail for pictures
+                menu.providers.mail.show(crate::providers::mail_rows(mail));
                 menu.assemble_rows();
             }
         }
@@ -536,7 +547,10 @@ impl Menu {
 
     /// Regex mode, which only counts while its switch is there to turn it off again, unless a policy fixes it on.
     pub(crate) fn regex_on(&self) -> bool {
-        self.cfg.regex_search && (self.cfg.show_regex_switch || self.policy.is_set("SearchRegex"))
+        if self.policy.is_set("SearchRegex") {
+            return self.cfg.regex_search;
+        }
+        self.regex_now.unwrap_or(self.cfg.regex_search) && self.cfg.show_regex_switch
     }
 
     /// A file type button was pressed. A type that was typed gets taken out of the words.
@@ -693,6 +707,12 @@ impl Menu {
         let mut rows: Vec<Row> = Vec::new();
         self.best_at = None;
         rows.extend(direct);
+        // A phone number: called on the phone Phone Link is connected to.
+        if self.cfg.search_phone_numbers && self.cfg.shows(Category::Actions) {
+            if let Some(number) = crate::shortcuts::phone_number(&self.query).filter(|_| platform::has_protocol("tel")) {
+                rows.push(Row { category: Category::Actions, name: crate::trf!("Call {number}", number = self.query.trim()), detail: tr("With your phone, through Phone Link").into(), icon: Icon::Glyph('\u{E717}'), kind: RowKind::Link(format!("tel:{number}")), path: None });
+            }
+        }
         // A file type filter means the person is after files: nothing else belongs in the list.
         if self.filtering() {
             if self.cfg.shows(Category::Files) {
@@ -815,6 +835,7 @@ impl Menu {
                 }
             }
             Intent::Ask(question) => self.ask_ai(question),
+            Intent::Shortcut(id) => self.run_shortcut(id),
             Intent::CopyAnswer(text) => {
                 let _ = platform::copy_text(&text);
             }
@@ -860,6 +881,13 @@ impl Menu {
         self.settings_tab = tab;
         if !self.settings_open {
             self.settings_start = (self.cfg.settings_size, self.cfg.settings_pos);
+            // Never bigger than the screen it opens on, and on it: a small screen got a window running off its edges.
+            if let Some([left, top, width, height]) = system::work_area_points() {
+                let size = [self.settings_start.0[0].min(width - 16.0).max(720.0), self.settings_start.0[1].min(height - 16.0).max(480.0)];
+                let inside = self.settings_start.1.is_some_and(|[x, y]| x >= left - 8.0 && y >= top - 8.0 && x + size[0] <= left + width + 8.0 && y + size[1] <= top + height + 8.0);
+                let position = if inside { self.settings_start.1 } else { Some([left + (width - size[0]).max(0.0) / 2.0, top + (height - size[1]).max(0.0) / 2.0]) };
+                self.settings_start = (size, position);
+            }
         }
         self.settings_open = true;
         self.settings_raise = true;
@@ -910,6 +938,24 @@ impl Menu {
     }
 
     /// Something new is opening, so its window gets the focus rather than the previous one.
+    /// Does one of the Quick actions: the menu goes first, so a shortcut reaches the window that was in front.
+    fn run_shortcut(&mut self, id: &str) {
+        let Some(shortcut) = crate::shortcuts::by_id(id) else { return };
+        match shortcut.run {
+            crate::shortcuts::Run::Do(what) => return self.apply(Intent::Run(what)),
+            crate::shortcuts::Run::Link(link) => platform::open_async("", link.to_string(), String::new()),
+            crate::shortcuts::Run::Program(program) => platform::open_async("", program.to_string(), String::new()),
+            crate::shortcuts::Run::Start(vk) => {
+                let _ = std::thread::Builder::new().name("shortcut".into()).spawn(move || {
+                    // Once the menu is out of sight and the window before it has the keyboard again.
+                    std::thread::sleep(Duration::from_millis(250));
+                    system::press_start_with(vk);
+                });
+            }
+        }
+        self.close_for_launch();
+    }
+
     fn close_for_launch(&mut self) {
         if self.is_shot() {
             return;
@@ -1021,6 +1067,7 @@ impl Menu {
         self.confirm = None;
         self.focus_search = true;
         self.calendar.opened();
+        self.regex_now = None;
         self.inbox.opened();
         self.settings.refresh();
         self.refresh_recent();

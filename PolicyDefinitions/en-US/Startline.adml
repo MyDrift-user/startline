@@ -170,10 +170,17 @@ Enabled sets it to the value below, and people can't change it. Disabled or Not 
 
 A default people can change: Enabled sets it to the value below until they change it themselves. Disabled or Not configured leaves Startline's own default.</string>
       <string id="P_Sections">What the Start menu shows</string>
-      <string id="E_Sections">One per line, in the order they should appear: Pinned, Recent, Frequent, AllApps, Today, Mail. Any left out are hidden. Today is the day's events from the Microsoft 365 calendar and the Calendars policy; Mail is the unread mail of the Microsoft 365 inbox and needs M365Mail. Today and Mail show in the Windows 11 and Startline looks.
+      <string id="E_Sections">One per line, in the order they should appear: Pinned, Recent, Frequent, AllApps, Today, Mail, Actions. Any left out are hidden. Today is the day's events from the Microsoft 365 calendar and the Calendars policy; Mail is the unread mail of the Microsoft 365 inbox and needs M365Mail. Today and Mail show in the Windows 11 and Startline looks.
 
 Enabled sets it to the value below, and people can't change it. Disabled or Not configured leaves it to them.</string>
-      <string id="R_Sections">One per line, in the order they should appear: Pinned, Recent, Frequent, AllApps, Today, Mail. Any left out are hidden. Today is the day's events from the Microsoft 365 calendar and the Calendars policy; Mail is the unread mail of the Microsoft 365 inbox and needs M365Mail. Today and Mail show in the Windows 11 and Startline looks.
+      <string id="R_Sections">One per line, in the order they should appear: Pinned, Recent, Frequent, AllApps, Today, Mail, Actions. Any left out are hidden. Today is the day's events from the Microsoft 365 calendar and the Calendars policy; Mail is the unread mail of the Microsoft 365 inbox and needs M365Mail. Today and Mail show in the Windows 11 and Startline looks.
+
+A default people can change: Enabled sets it to the value below until they change it themselves. Disabled or Not configured leaves Startline's own default.</string>
+      <string id="P_QuickActions">Quick actions</string>
+      <string id="E_QuickActions">The actions of the Quick actions section, one per line in their order: phone (Phone Link), mobile (Mobile devices in Settings), screenshot, clipboard (the clipboard history), emoji, cast, project, taskmgr (Task Manager), lock. Phone Link shows only where it's installed. The section itself is switched on with Sections.
+
+Enabled sets it to the value below, and people can't change it. Disabled or Not configured leaves it to them.</string>
+      <string id="R_QuickActions">The actions of the Quick actions section, one per line in their order: phone (Phone Link), mobile (Mobile devices in Settings), screenshot, clipboard (the clipboard history), emoji, cast, project, taskmgr (Task Manager), lock. Phone Link shows only where it's installed. The section itself is switched on with Sections.
 
 A default people can change: Enabled sets it to the value below until they change it themselves. Disabled or Not configured leaves Startline's own default.</string>
       <string id="P_CalendarPanel">Calendar beside the menu</string>
@@ -453,6 +460,13 @@ Enabled turns this on and Disabled turns it off, and people can't change it. Not
       <string id="R_SearchCurrencyRates">Converts between 30 currencies at the European Central Bank's reference rates, read from ecb.europa.eu once a currency is asked for, at most twice a day, and kept for offline use. Disabled, currencies aren't converted and Startline never contacts the bank. Needs SearchCalculator. On unless set.
 
 A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
+      <string id="P_SearchPhoneNumbers">Call phone numbers from search</string>
+      <string id="E_SearchPhoneNumbers">A phone number typed into search can be called with the phone connected through Phone Link. Only where Phone Link is installed.
+
+Enabled turns this on and Disabled turns it off, and people can't change it. Not configured leaves it to them.</string>
+      <string id="R_SearchPhoneNumbers">A phone number typed into search can be called with the phone connected through Phone Link. Only where Phone Link is installed.
+
+A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
       <string id="P_SearchClipboardHistory">Clipboard history in search</string>
       <string id="E_SearchClipboardHistory">Texts in Windows' clipboard history, found by their words, to paste again. Only while clipboard history is switched on in Windows. Off unless set.
 
@@ -519,11 +533,11 @@ A default people can change: Enabled turns this on and Disabled turns it off unt
       <string id="P_SearchShowTime">Show how long a search took</string>
       <string id="E_SearchShowTime">Enabled turns this on and Disabled turns it off, and people can't change it. Not configured leaves it to them.</string>
       <string id="R_SearchShowTime">A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
-      <string id="P_SearchShowHints">Keyboard hints under the results</string>
-      <string id="E_SearchShowHints">The line that says what Enter, Ctrl+Enter, Shift+Enter and Esc do.
+      <string id="P_SearchShowHints">Keyboard hints on the results</string>
+      <string id="E_SearchShowHints">The tooltip on each result that says what Enter, Ctrl+Enter, Shift+Enter and Esc do.
 
 Enabled turns this on and Disabled turns it off, and people can't change it. Not configured leaves it to them.</string>
-      <string id="R_SearchShowHints">The line that says what Enter, Ctrl+Enter, Shift+Enter and Esc do.
+      <string id="R_SearchShowHints">The tooltip on each result that says what Enter, Ctrl+Enter, Shift+Enter and Esc do.
 
 A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
       <string id="P_StartWithWindows">Start with Windows</string>
@@ -773,6 +787,9 @@ Enabled applies the ticks below. Disabled or Not configured allows everything.</
       </presentation>
       <presentation id="P_Sections">
         <listBox refId="Value">What the Start menu shows:</listBox>
+      </presentation>
+      <presentation id="P_QuickActions">
+        <listBox refId="Value">Quick actions:</listBox>
       </presentation>
       <presentation id="P_Calendars">
         <listBox refId="Value">Calendars:</listBox>

@@ -170,10 +170,17 @@ Aktiviert setzt es auf den Wert unten, und Benutzer können es nicht ändern. De
 
 Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_Sections">Was das Startmenü zeigt</string>
-      <string id="E_Sections">Eines pro Zeile, in der Reihenfolge, in der sie erscheinen sollen: Pinned, Recent, Frequent, AllApps, Today, Mail. Nicht genannte werden ausgeblendet. Today sind die Termine des Tages aus dem Microsoft 365-Kalender und der Richtlinie Calendars; Mail sind die ungelesenen E-Mails des Microsoft 365-Posteingangs und braucht M365Mail. Today und Mail erscheinen im Aussehen Windows 11 und Startline.
+      <string id="E_Sections">Eines pro Zeile, in der Reihenfolge, in der sie erscheinen sollen: Pinned, Recent, Frequent, AllApps, Today, Mail, Actions. Nicht genannte werden ausgeblendet. Today sind die Termine des Tages aus dem Microsoft 365-Kalender und der Richtlinie Calendars; Mail sind die ungelesenen E-Mails des Microsoft 365-Posteingangs und braucht M365Mail. Today und Mail erscheinen im Aussehen Windows 11 und Startline.
 
 Aktiviert setzt es auf den Wert unten, und Benutzer können es nicht ändern. Deaktiviert oder Nicht konfiguriert überlässt es ihnen.</string>
-      <string id="R_Sections">Eines pro Zeile, in der Reihenfolge, in der sie erscheinen sollen: Pinned, Recent, Frequent, AllApps, Today, Mail. Nicht genannte werden ausgeblendet. Today sind die Termine des Tages aus dem Microsoft 365-Kalender und der Richtlinie Calendars; Mail sind die ungelesenen E-Mails des Microsoft 365-Posteingangs und braucht M365Mail. Today und Mail erscheinen im Aussehen Windows 11 und Startline.
+      <string id="R_Sections">Eines pro Zeile, in der Reihenfolge, in der sie erscheinen sollen: Pinned, Recent, Frequent, AllApps, Today, Mail, Actions. Nicht genannte werden ausgeblendet. Today sind die Termine des Tages aus dem Microsoft 365-Kalender und der Richtlinie Calendars; Mail sind die ungelesenen E-Mails des Microsoft 365-Posteingangs und braucht M365Mail. Today und Mail erscheinen im Aussehen Windows 11 und Startline.
+
+Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
+      <string id="P_QuickActions">Schnellaktionen</string>
+      <string id="E_QuickActions">Die Aktionen des Abschnitts Schnellaktionen, eine pro Zeile in ihrer Reihenfolge: phone (Smartphone-Link), mobile (Mobile Geräte in den Einstellungen), screenshot, clipboard (der Zwischenablageverlauf), emoji, cast, project, taskmgr (Task-Manager), lock. Smartphone-Link erscheint nur, wo es installiert ist. Der Abschnitt selbst wird mit Sections eingeschaltet.
+
+Aktiviert setzt es auf den Wert unten, und Benutzer können es nicht ändern. Deaktiviert oder Nicht konfiguriert überlässt es ihnen.</string>
+      <string id="R_QuickActions">Die Aktionen des Abschnitts Schnellaktionen, eine pro Zeile in ihrer Reihenfolge: phone (Smartphone-Link), mobile (Mobile Geräte in den Einstellungen), screenshot, clipboard (der Zwischenablageverlauf), emoji, cast, project, taskmgr (Task-Manager), lock. Smartphone-Link erscheint nur, wo es installiert ist. Der Abschnitt selbst wird mit Sections eingeschaltet.
 
 Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_CalendarPanel">Kalender neben dem Menü</string>
@@ -453,6 +460,13 @@ Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer könne
       <string id="R_SearchCurrencyRates">Rechnet zwischen 30 Währungen zu den Referenzkursen der Europäischen Zentralbank um, die bei der ersten Währung von ecb.europa.eu gelesen werden, höchstens zweimal am Tag, und für die Offline-Nutzung behalten werden. Deaktiviert werden Währungen nicht umgerechnet, und Startline kontaktiert die Bank nie. Braucht SearchCalculator. Ein, wenn nicht konfiguriert.
 
 Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
+      <string id="P_SearchPhoneNumbers">Telefonnummern aus der Suche anrufen</string>
+      <string id="E_SearchPhoneNumbers">Eine in die Suche eingegebene Telefonnummer lässt sich mit dem über Smartphone-Link verbundenen Smartphone anrufen. Nur wo Smartphone-Link installiert ist.
+
+Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer können es nicht ändern. Nicht konfiguriert überlässt es ihnen.</string>
+      <string id="R_SearchPhoneNumbers">Eine in die Suche eingegebene Telefonnummer lässt sich mit dem über Smartphone-Link verbundenen Smartphone anrufen. Nur wo Smartphone-Link installiert ist.
+
+Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_SearchClipboardHistory">Zwischenablageverlauf in der Suche</string>
       <string id="E_SearchClipboardHistory">Texte im Zwischenablageverlauf von Windows, nach ihren Wörtern gefunden, um sie wieder einzufügen. Nur solange der Zwischenablageverlauf in Windows eingeschaltet ist. Aus, wenn nicht konfiguriert.
 
@@ -519,11 +533,11 @@ Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deak
       <string id="P_SearchShowTime">Anzeigen, wie lange eine Suche gedauert hat</string>
       <string id="E_SearchShowTime">Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer können es nicht ändern. Nicht konfiguriert überlässt es ihnen.</string>
       <string id="R_SearchShowTime">Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
-      <string id="P_SearchShowHints">Tastaturhinweise unter den Ergebnissen</string>
-      <string id="E_SearchShowHints">Die Zeile, die erklärt, was Eingabetaste, Strg+Eingabetaste, Umschalt+Eingabetaste und Esc tun.
+      <string id="P_SearchShowHints">Tastaturhinweise auf den Ergebnissen</string>
+      <string id="E_SearchShowHints">Die QuickInfo auf jedem Ergebnis, die erklärt, was Eingabetaste, Strg+Eingabetaste, Umschalt+Eingabetaste und Esc tun.
 
 Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer können es nicht ändern. Nicht konfiguriert überlässt es ihnen.</string>
-      <string id="R_SearchShowHints">Die Zeile, die erklärt, was Eingabetaste, Strg+Eingabetaste, Umschalt+Eingabetaste und Esc tun.
+      <string id="R_SearchShowHints">Die QuickInfo auf jedem Ergebnis, die erklärt, was Eingabetaste, Strg+Eingabetaste, Umschalt+Eingabetaste und Esc tun.
 
 Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_StartWithWindows">Mit Windows starten</string>
@@ -773,6 +787,9 @@ Aktiviert wendet die Häkchen unten an. Deaktiviert oder Nicht konfiguriert läs
       </presentation>
       <presentation id="P_Sections">
         <listBox refId="Value">Was das Startmenü zeigt:</listBox>
+      </presentation>
+      <presentation id="P_QuickActions">
+        <listBox refId="Value">Schnellaktionen:</listBox>
       </presentation>
       <presentation id="P_Calendars">
         <listBox refId="Value">Kalender:</listBox>

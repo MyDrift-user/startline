@@ -170,10 +170,17 @@ Abilitato lo imposta sul valore qui sotto, e gli utenti non possono modificarlo.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_Sections">Cosa mostra il menu Start</string>
-      <string id="E_Sections">Uno per riga, nell'ordine in cui devono apparire: Pinned, Recent, Frequent, AllApps, Today, Mail. Quelli non indicati sono nascosti. Today sono gli eventi del giorno dal calendario di Microsoft 365 e dal criterio Calendars; Mail è la posta non letta della posta in arrivo di Microsoft 365 e richiede M365Mail. Today e Mail appaiono negli aspetti Windows 11 e Startline.
+      <string id="E_Sections">Uno per riga, nell'ordine in cui devono apparire: Pinned, Recent, Frequent, AllApps, Today, Mail, Actions. Quelli non indicati sono nascosti. Today sono gli eventi del giorno dal calendario di Microsoft 365 e dal criterio Calendars; Mail è la posta non letta della posta in arrivo di Microsoft 365 e richiede M365Mail. Today e Mail appaiono negli aspetti Windows 11 e Startline.
 
 Abilitato lo imposta sul valore qui sotto, e gli utenti non possono modificarlo. Disabilitato o Non configurato lascia la scelta a loro.</string>
-      <string id="R_Sections">Uno per riga, nell'ordine in cui devono apparire: Pinned, Recent, Frequent, AllApps, Today, Mail. Quelli non indicati sono nascosti. Today sono gli eventi del giorno dal calendario di Microsoft 365 e dal criterio Calendars; Mail è la posta non letta della posta in arrivo di Microsoft 365 e richiede M365Mail. Today e Mail appaiono negli aspetti Windows 11 e Startline.
+      <string id="R_Sections">Uno per riga, nell'ordine in cui devono apparire: Pinned, Recent, Frequent, AllApps, Today, Mail, Actions. Quelli non indicati sono nascosti. Today sono gli eventi del giorno dal calendario di Microsoft 365 e dal criterio Calendars; Mail è la posta non letta della posta in arrivo di Microsoft 365 e richiede M365Mail. Today e Mail appaiono negli aspetti Windows 11 e Startline.
+
+Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
+      <string id="P_QuickActions">Azioni rapide</string>
+      <string id="E_QuickActions">Le azioni della sezione Azioni rapide, una per riga nel loro ordine: phone (Collegamento al telefono), mobile (Dispositivi mobili nelle Impostazioni), screenshot, clipboard (la cronologia degli appunti), emoji, cast, project, taskmgr (Gestione attività), lock. Collegamento al telefono appare solo dove è installato. La sezione stessa si attiva con Sections.
+
+Abilitato lo imposta sul valore qui sotto, e gli utenti non possono modificarlo. Disabilitato o Non configurato lascia la scelta a loro.</string>
+      <string id="R_QuickActions">Le azioni della sezione Azioni rapide, una per riga nel loro ordine: phone (Collegamento al telefono), mobile (Dispositivi mobili nelle Impostazioni), screenshot, clipboard (la cronologia degli appunti), emoji, cast, project, taskmgr (Gestione attività), lock. Collegamento al telefono appare solo dove è installato. La sezione stessa si attiva con Sections.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_CalendarPanel">Calendario accanto al menu</string>
@@ -453,6 +460,13 @@ Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modifi
       <string id="R_SearchCurrencyRates">Converte tra 30 valute ai cambi di riferimento della Banca centrale europea, letti da ecb.europa.eu alla prima valuta richiesta, al massimo due volte al giorno, e conservati per l'uso offline. Disattivato, le valute non vengono convertite e Startline non contatta mai la banca. Richiede SearchCalculator. Attivato se non configurato.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
+      <string id="P_SearchPhoneNumbers">Chiama numeri di telefono dalla ricerca</string>
+      <string id="E_SearchPhoneNumbers">Un numero di telefono scritto nella ricerca può essere chiamato con il telefono connesso tramite Collegamento al telefono. Solo dove Collegamento al telefono è installato.
+
+Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modificarlo. Non configurato lascia la scelta a loro.</string>
+      <string id="R_SearchPhoneNumbers">Un numero di telefono scritto nella ricerca può essere chiamato con il telefono connesso tramite Collegamento al telefono. Solo dove Collegamento al telefono è installato.
+
+Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_SearchClipboardHistory">Cronologia degli appunti nella ricerca</string>
       <string id="E_SearchClipboardHistory">Testi nella cronologia degli appunti di Windows, trovati dalle loro parole, da incollare di nuovo. Solo mentre la cronologia degli appunti è attiva in Windows. Disattivato se non configurato.
 
@@ -519,11 +533,11 @@ Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e D
       <string id="P_SearchShowTime">Mostra quanto è durata una ricerca</string>
       <string id="E_SearchShowTime">Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modificarlo. Non configurato lascia la scelta a loro.</string>
       <string id="R_SearchShowTime">Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
-      <string id="P_SearchShowHints">Suggerimenti da tastiera sotto i risultati</string>
-      <string id="E_SearchShowHints">La riga che spiega cosa fanno Invio, Ctrl+Invio, Maiusc+Invio ed Esc.
+      <string id="P_SearchShowHints">Suggerimenti da tastiera sui risultati</string>
+      <string id="E_SearchShowHints">La descrizione comando su ogni risultato che spiega cosa fanno Invio, Ctrl+Invio, Maiusc+Invio ed Esc.
 
 Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modificarlo. Non configurato lascia la scelta a loro.</string>
-      <string id="R_SearchShowHints">La riga che spiega cosa fanno Invio, Ctrl+Invio, Maiusc+Invio ed Esc.
+      <string id="R_SearchShowHints">La descrizione comando su ogni risultato che spiega cosa fanno Invio, Ctrl+Invio, Maiusc+Invio ed Esc.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_StartWithWindows">Avvia con Windows</string>
@@ -773,6 +787,9 @@ Abilitato applica le selezioni qui sotto. Disabilitato o Non configurato consent
       </presentation>
       <presentation id="P_Sections">
         <listBox refId="Value">Cosa mostra il menu Start:</listBox>
+      </presentation>
+      <presentation id="P_QuickActions">
+        <listBox refId="Value">Azioni rapide:</listBox>
       </presentation>
       <presentation id="P_Calendars">
         <listBox refId="Value">Calendari:</listBox>

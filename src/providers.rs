@@ -119,12 +119,21 @@ impl Provider for Settings {
 pub struct Files {
     search: FileSearch,
     waiting: u64,
+    /// The latest search the files answered.
+    answered: u64,
     hits: Vec<Hit>,
     pub facets: Facets,
     /// How long the last answer took, once there is one.
     pub micros: Option<u64>,
     /// Why a regular expression in the search couldn't be used.
     pub error: Option<String>,
+}
+
+impl Files {
+    /// Whether the files haven't answered the latest search yet: no "Nothing found" before they have.
+    pub fn pending(&self) -> bool {
+        self.answered != self.waiting
+    }
 }
 
 impl Provider for Files {
@@ -149,6 +158,7 @@ impl Provider for Files {
                 self.hits = answer.hits;
                 self.facets = answer.facets;
                 self.micros = Some(answer.micros);
+                self.answered = answer.generation;
                 self.error = answer.error;
                 true
             }
@@ -323,7 +333,7 @@ impl Providers {
         Providers {
             apps: Apps { list: apps, rows: Vec::new() },
             settings: Settings { rows: Vec::new(), lead: false, subject: Vec::new() },
-            files: Files { search: FileSearch::start(index, ctx.clone()), waiting: 0, hits: Vec::new(), facets: Facets::default(), micros: None, error: None },
+            files: Files { search: FileSearch::start(index, ctx.clone()), waiting: 0, answered: 0, hits: Vec::new(), facets: Facets::default(), micros: None, error: None },
             web: Web { row: None },
             people: Graph365::start(Feature::People, ctx.clone()),
             mail: Graph365::start(Feature::Mail, ctx.clone()),

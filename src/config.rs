@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-const CURRENT_VERSION: u32 = 4;
+const CURRENT_VERSION: u32 = 5;
 
 pub fn data_dir() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA")
@@ -70,7 +70,7 @@ pub enum HAnchor { Left, Center, Right, FollowStart }
 pub enum VAnchor { Bottom, Middle, Top }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Debug)]
-pub enum SectionKind { Pinned, Recent, Frequent, AllApps, Today, Mail }
+pub enum SectionKind { Pinned, Recent, Frequent, AllApps, Today, Mail, Actions }
 
 impl SectionKind {
     pub fn label(self) -> &'static str {
@@ -81,6 +81,7 @@ impl SectionKind {
             SectionKind::AllApps => tr("All apps"),
             SectionKind::Today => tr("Today"),
             SectionKind::Mail => tr("Unread mail"),
+            SectionKind::Actions => tr("Quick actions"),
         }
     }
 
@@ -89,6 +90,7 @@ impl SectionKind {
         match self {
             SectionKind::Today => tr("Today's events from your Microsoft 365 calendar and the calendars you subscribe to, with Join for online meetings."),
             SectionKind::Mail => tr("The newest unread messages in your Microsoft 365 inbox. Needs Mail on the Microsoft 365 page."),
+            SectionKind::Actions => tr("Phone Link, a screenshot, the clipboard history, emoji and more, one click away. Settings > Start menu picks which."),
             _ => "",
         }
     }
@@ -306,6 +308,11 @@ pub struct Config {
     pub ai_default: String,
     /// An organization's API key for its own profiles. Only ever from Group Policy, never saved.
     pub ai_org_key: String,
+
+    /// The actions in the Quick actions section, by id (shortcuts.rs), in their order.
+    pub quick_actions: Vec<String>,
+    /// A phone number typed into search can be called through Phone Link.
+    pub search_phone_numbers: bool,
     /// An organization's own app registration; empty uses the one built in.
     pub m365_client_id: String,
     /// Only accounts of this tenant may sign in; empty lets any work or school account.
@@ -383,6 +390,7 @@ impl Default for Config {
                 Section { kind: SectionKind::AllApps, visible: false },
                 Section { kind: SectionKind::Today, visible: false },
                 Section { kind: SectionKind::Mail, visible: false },
+                Section { kind: SectionKind::Actions, visible: false },
             ],
             groups: vec![PinGroup { name: "Pinned".into(), pins: Vec::new() }],  // i18n-ignore: the first section's saved name
             pins_seeded: false,
@@ -405,7 +413,7 @@ impl Default for Config {
             max_apps: 8,
             max_settings: 6,
             show_paths: true,
-            show_timing: true,
+            show_timing: false,
             regex_search: false,
             show_regex_switch: true,
             show_search_help: true,
@@ -437,6 +445,8 @@ impl Default for Config {
             ai_profiles: Vec::new(),
             ai_default: String::new(),
             ai_org_key: String::new(),
+            quick_actions: crate::shortcuts::defaults(),
+            search_phone_numbers: true,
             m365_client_id: String::new(),
             m365_tenant: String::new(),
             m365_account_id: String::new(),
@@ -536,6 +546,20 @@ impl Config {
                 }
             }
         }
+        if self.version < 5 {
+            // How long a search took was shown beside every search; it's a check for those who want it now.
+            self.show_timing = false;
+            // Opening the Search page used to move bookmarks, people and mail behind the web search while they were off:
+            // they go back ahead of it, which is where nobody had to put them on purpose.
+            if let Some(web) = self.results.iter().position(|r| r.kind == Category::Web) {
+                let behind: Vec<ResultKind> = self.results[web + 1..].iter().filter(|r| matches!(r.kind, Category::Bookmarks | Category::People | Category::Mail)).copied().collect();
+                self.results.retain(|r| !behind.contains(r));
+                let web = self.results.iter().position(|r| r.kind == Category::Web).unwrap_or(self.results.len());
+                for (offset, result) in behind.into_iter().enumerate() {
+                    self.results.insert(web + offset, result);
+                }
+            }
+        }
         if self.version < 4 {
             // Before the menu could follow the taskbar, Center and Bottom were where everyone started: those who left them
             // there follow the taskbar now, and a place someone picked stays theirs. The other looks always opened where
@@ -616,6 +640,17 @@ mod tests {
         assert_eq!(cfg.sections.len(), 2);
         assert_eq!(cfg.sections[1].kind, SectionKind::Recent);
         assert_eq!(cfg.groups[0].pins[0].name, "Notes");
+    }
+
+    #[test]
+    fn kinds_moved_behind_the_web_search_come_back_ahead_of_it() {
+        let mut old = Config::parse(br#"{"version": 4, "show_timing": true, "results": [{"kind": "Apps", "on": true}, {"kind": "Files", "on": true}, {"kind": "Web", "on": true}, {"kind": "Bookmarks", "on": true}, {"kind": "Mail", "on": false}]}"#).unwrap();
+        old.repair();
+        let kinds: Vec<Category> = old.results.iter().map(|r| r.kind).collect();
+        assert_eq!(kinds.last(), Some(&Category::Web), "{kinds:?}");
+        assert_eq!(kinds[..4], [Category::Apps, Category::Files, Category::Bookmarks, Category::Mail]);
+        assert!(!old.results[3].on, "switched off stays off");
+        assert!(!old.show_timing, "the timer is a check of its own now");
     }
 
     #[test]
