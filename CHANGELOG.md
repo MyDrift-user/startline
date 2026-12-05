@@ -2,7 +2,7 @@
 
 What changed for people using Startline, compared with the version before. A release's notes on GitHub are its section here.
 
-## Unreleased
+## 0.0.3
 
 The calculator is a real one now, with currencies and time zones; the menu can show today's calendar and your unread mail inside it; and you can subscribe to any calendar by its address.
 
