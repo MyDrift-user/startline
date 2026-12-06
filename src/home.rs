@@ -247,7 +247,9 @@ impl Menu {
                 Popup::open_id(ui.ctx(), menu_id);
             }
         }
-        if self.popup.is_none() && (self.focus_search || !response.has_focus()) {
+        // Pictures show no blinking text cursor, unless they're of the text itself.
+        let keep_caret_out = self.is_shot() && !self.options.demo_text_menu;
+        if self.popup.is_none() && !keep_caret_out && (self.focus_search || !response.has_focus()) {
             response.request_focus();
             self.focus_search = false;
         }

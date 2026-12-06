@@ -224,7 +224,6 @@ pub const T: &[(&str, &str)] = &[
     ("in {n} day", "tra {n} giorno"),
     ("in {n} days", "tra {n} giorni"),
     ("{n} day ago", "{n} giorno fa"),
-    ("{kind}, Enter copies the result", "{kind}, Invio copia il risultato"),
     ("Play sound on {device}", "Riproduci l'audio su {device}"),
     ("Sound output", "Uscita audio"),
     ("Sound output, in use now", "Uscita audio, in uso ora"),
@@ -243,7 +242,7 @@ pub const T: &[(&str, &str)] = &[
     ("Pause", "Pausa"),
     ("Show the next app playing ({at} of {count})", "Mostra la prossima app in riproduzione ({at} di {count})"),
     ("{artist} in {app}", "{artist} in {app}"),
-    ("Clipboard history, Enter copies it", "Cronologia degli appunti, Invio lo copia"),
+    ("Answers", "Risposte"),
     ("Enter copies it to the clipboard, Esc clears", "Invio lo copia negli appunti, Esc cancella"),
     // Quick actions and phone numbers
     ("Phone Link", "Collegamento al telefono"),

@@ -373,7 +373,7 @@ SEARCH: RESULTS
 SearchResults
     Kinds of results
     list: REG_DWORD 1, its items in a subkey of the same name
-    One per line, first to last: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. A kind left out is never shown. Actions are the quick actions: the calculator, clipboard history and sound outputs. Bookmarks also need SearchBookmarks, People and Mail their Microsoft 365 policies.
+    One per line, first to last: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. A kind left out is never shown. Actions are the answers: the calculator, clipboard history, sound outputs and phone numbers to call. Bookmarks also need SearchBookmarks, People and Mail their Microsoft 365 policies.
 SearchMaxApps
     Most apps shown in the results
     REG_DWORD, 1 to 30

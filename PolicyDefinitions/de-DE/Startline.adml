@@ -379,10 +379,10 @@ Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer könne
 
 Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_SearchResults">Arten von Ergebnissen</string>
-      <string id="E_SearchResults">Eine pro Zeile, von der ersten bis zur letzten: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. Eine nicht genannte Art wird nie angezeigt. Actions sind die Schnellaktionen: der Rechner, der Zwischenablageverlauf und die Tonausgaben. Bookmarks braucht auch SearchBookmarks, People und Mail ihre Microsoft 365-Richtlinien.
+      <string id="E_SearchResults">Eine pro Zeile, von der ersten bis zur letzten: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. Eine nicht genannte Art wird nie angezeigt. Actions sind die Antworten: der Rechner, der Zwischenablageverlauf, die Tonausgaben und Telefonnummern zum Anrufen. Bookmarks braucht auch SearchBookmarks, People und Mail ihre Microsoft 365-Richtlinien.
 
 Aktiviert setzt es auf den Wert unten, und Benutzer können es nicht ändern. Deaktiviert oder Nicht konfiguriert überlässt es ihnen.</string>
-      <string id="R_SearchResults">Eine pro Zeile, von der ersten bis zur letzten: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. Eine nicht genannte Art wird nie angezeigt. Actions sind die Schnellaktionen: der Rechner, der Zwischenablageverlauf und die Tonausgaben. Bookmarks braucht auch SearchBookmarks, People und Mail ihre Microsoft 365-Richtlinien.
+      <string id="R_SearchResults">Eine pro Zeile, von der ersten bis zur letzten: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. Eine nicht genannte Art wird nie angezeigt. Actions sind die Antworten: der Rechner, der Zwischenablageverlauf, die Tonausgaben und Telefonnummern zum Anrufen. Bookmarks braucht auch SearchBookmarks, People und Mail ihre Microsoft 365-Richtlinien.
 
 Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_SearchMaxApps">Höchstzahl angezeigter Apps</string>

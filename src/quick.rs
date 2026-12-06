@@ -170,7 +170,7 @@ pub fn calc_row(query: &str, currency: bool) -> Option<Row> {
     Some(Row {
         category: Category::Actions,
         name: answer.shown,
-        detail: crate::trf!("{kind}, Enter copies the result", kind = answer.kind),
+        detail: answer.kind.to_string(),
         icon: Icon::Glyph('\u{E8EF}'),
         kind: RowKind::Copy(answer.copy),
         path: None,
@@ -226,7 +226,7 @@ pub fn clip_rows(tokens: &[String], clips: &[Clip]) -> Vec<Row> {
             Row {
                 category: Category::Actions,
                 name: line,
-                detail: tr("Clipboard history, Enter copies it").to_string(),
+                detail: tr("Clipboard history").to_string(),
                 icon: Icon::Glyph('\u{E77F}'),
                 kind: RowKind::Clip(clip.text.clone()),
                 path: None,

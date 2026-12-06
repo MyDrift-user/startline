@@ -350,7 +350,6 @@ pub const T: &[(&str, &str)] = &[
     ("Set up an AI profile", "KI-Profil einrichten"),
     ("Settings > AI", "Einstellungen > KI"),
     ("Ask {profile}", "{profile} fragen"),
-    ("Ask {profile}, Enter sends it", "{profile} fragen, die Eingabetaste sendet es"),
     ("Type a question after the keyword", "Schreiben Sie nach dem Schlüsselwort eine Frage"),
     ("Answered by {profile}", "Beantwortet von {profile}"),
     ("Answers can't be shown: {message}", "Antworten können nicht angezeigt werden: {message}"),

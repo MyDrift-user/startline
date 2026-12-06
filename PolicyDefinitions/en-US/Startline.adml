@@ -379,10 +379,10 @@ Enabled turns this on and Disabled turns it off, and people can't change it. Not
 
 A default people can change: Enabled turns this on and Disabled turns it off until they change it themselves. Not configured leaves Startline's own default.</string>
       <string id="P_SearchResults">Kinds of results</string>
-      <string id="E_SearchResults">One per line, first to last: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. A kind left out is never shown. Actions are the quick actions: the calculator, clipboard history and sound outputs. Bookmarks also need SearchBookmarks, People and Mail their Microsoft 365 policies.
+      <string id="E_SearchResults">One per line, first to last: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. A kind left out is never shown. Actions are the answers: the calculator, clipboard history, sound outputs and phone numbers to call. Bookmarks also need SearchBookmarks, People and Mail their Microsoft 365 policies.
 
 Enabled sets it to the value below, and people can't change it. Disabled or Not configured leaves it to them.</string>
-      <string id="R_SearchResults">One per line, first to last: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. A kind left out is never shown. Actions are the quick actions: the calculator, clipboard history and sound outputs. Bookmarks also need SearchBookmarks, People and Mail their Microsoft 365 policies.
+      <string id="R_SearchResults">One per line, first to last: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. A kind left out is never shown. Actions are the answers: the calculator, clipboard history, sound outputs and phone numbers to call. Bookmarks also need SearchBookmarks, People and Mail their Microsoft 365 policies.
 
 A default people can change: Enabled sets it to the value below until they change it themselves. Disabled or Not configured leaves Startline's own default.</string>
       <string id="P_SearchMaxApps">Most apps shown in the results</string>

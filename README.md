@@ -61,8 +61,8 @@ Type what you want and act on it from the result: "dark mode", "volume 40", "lou
 
 <img src="assets/screenshots/settings-in-search.png" width="380" alt="Searching for mode: dark mode, Game Mode and power mode with their switches">
 
-### 🧮 Quick actions
-Each one has its own switch under **Settings > Search > Quick actions**:
+### 🧮 Answers
+Each one has its own switch under **Settings > Search > Answers**:
 - **Calculator** (off at first): sums like `12 * (3 + 4)`, `15% of 80` or `sqrt(2)`, number bases like `255 to hex`, conversions between hundreds of units with their prefixes like `5 km in mi`, `70 f to c`, `100 mph to km/h` or `60 W * 3 h to kWh` (by [fend](https://github.com/printfn/fend)), dates like `today + 1 month` and the time elsewhere like `time in tokyo` or `15:00 new york in zurich` (by [jiff](https://github.com/BurntSushi/jiff) and its time zone database). **Currencies** like `100 usd in chf` use the European Central Bank's daily rates for 30 currencies, read from ecb.europa.eu once a currency is asked for and kept for offline use; they have a switch of their own. Enter copies the result
 - **Clipboard history** (off at first): what you copied, found by its words from three letters on, from Windows's own clipboard history when it's switched on in Windows. Enter copies it again. Start a search with "clipboard" to see more of it
 - **Windows settings** and their pages by name in your language, and **power actions**: lock, sleep, sign out, restart and shut down, where restart and shut down ask you to press again. These were in search before and stay on

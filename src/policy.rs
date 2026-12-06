@@ -224,7 +224,7 @@ fn build(lang: Lang) -> Vec<Policy> {
         switch("SearchSkipHidden", "/skip_hidden", SearchSkip, t(tx("Hidden files and folders are never found")), t(tx("Things Windows keeps out of sight. Disabled finds them."))),
         switch("SearchSkipSystem", "/skip_system", SearchSkip, t(tx("System files are never found")), t(tx("Files and folders Windows marks as part of the system, such as desktop.ini. Disabled finds them."))),
         // Search: results
-        list("SearchResults", "/results", SearchResults, t(tx("Kinds of results")), t(tx("One per line, first to last: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. A kind left out is never shown. Actions are the quick actions: the calculator, clipboard history and sound outputs. Bookmarks also need SearchBookmarks, People and Mail their Microsoft 365 policies."))),
+        list("SearchResults", "/results", SearchResults, t(tx("Kinds of results")), t(tx("One per line, first to last: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. A kind left out is never shown. Actions are the answers: the calculator, clipboard history, sound outputs and phone numbers to call. Bookmarks also need SearchBookmarks, People and Mail their Microsoft 365 policies."))),
         number("SearchMaxApps", "/max_apps", SearchResults, t(tx("Most apps shown in the results")), "", 1, 30, 8),
         number("SearchMaxSettings", "/max_settings", SearchResults, t(tx("Most settings shown in the results")), "", 1, 30, 6),
         number("SearchMaxFiles", "/max_files", SearchResults, t(tx("Most files shown in the results")), "", 5, 200, 30),
