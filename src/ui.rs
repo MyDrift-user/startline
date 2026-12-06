@@ -388,7 +388,7 @@ impl Menu {
             }
             menu.cfg.m365_account_id = "demo".into();
             menu.calendar.demo();
-            let me = crate::m365::graph::Me { id: "demo".into(), name: "Alex Wilber".into(), mail: "alex@contoso.com".into() }; // i18n-ignore: an example account for pictures
+            let me = crate::m365::graph::Me { id: "demo".into(), name: "Mia Keller".into(), mail: "mia.keller@contoso.com".into() }; // i18n-ignore: an example account for pictures
             menu.m365_ui.show_demo(me);
             if menu.options.demo_today {
                 // The Today and Mail sections, with a subscribed calendar beside Microsoft 365.
@@ -400,7 +400,7 @@ impl Menu {
                 let at = menu.cfg.sections.iter().position(|s| s.kind == SectionKind::Pinned).map_or(0, |p| p + 1);
                 menu.cfg.sections.insert(at, Section { kind: SectionKind::Today, visible: true });
                 menu.cfg.sections.insert(at, Section { kind: SectionKind::Mail, visible: true });
-                menu.cfg.calendars = vec!["Holidays|https://example.com/holidays.ics".into()]; // i18n-ignore: an example calendar for pictures
+                menu.cfg.calendars = vec!["Team holidays|https://calendar.contoso.com/team-holidays.ics".into()]; // i18n-ignore: an example calendar for pictures
                 let today = crate::m365::calendar::Day::today();
                 let holiday = crate::m365::calendar::Event {
                     id: String::new(),
@@ -429,16 +429,34 @@ impl Menu {
             menu.query_changed();
             if menu.options.demo_m365 && menu.is_shot() {
                 let person = |name: &str, title: &str, upn: &str| crate::m365::graph::Person { name: name.into(), title: title.into(), mail: upn.into(), upn: upn.into() };
-                let people = vec![
-                    person(&format!("{} Martin", menu.query.trim()), "Product Manager", "alex.martin@contoso.com"), // i18n-ignore: example people for pictures
-                    person(&format!("{} Rivera", menu.query.trim()), "Designer", "sam.rivera@contoso.com"), // i18n-ignore: example people for pictures
-                ];
+                // Colleagues whose first or last name starts with what was typed, as the directory would find them.
+                let typed = menu.query.trim().to_lowercase();
+                let people: Vec<crate::m365::graph::Person> = [
+                    ("Sam Martin", "Product Manager", "sam.martin@contoso.com"), // i18n-ignore: example people for pictures
+                    ("Sam Rivera", "Designer", "sam.rivera@contoso.com"), // i18n-ignore: example people for pictures
+                    ("Megan Bowen", "Marketing Lead", "megan.bowen@contoso.com"), // i18n-ignore: example people for pictures
+                    ("Nestor Wilke", "Finance", "nestor.wilke@contoso.com"), // i18n-ignore: example people for pictures
+                    ("Lidia Holloway", "Engineering Manager", "lidia.holloway@contoso.com"), // i18n-ignore: example people for pictures
+                ]
+                .iter()
+                .filter(|(name, _, _)| name.to_lowercase().split(' ').any(|w| w.starts_with(&typed)))
+                .map(|(name, title, upn)| person(name, title, upn))
+                .collect();
                 menu.providers.people.show(crate::providers::people_rows(people));
                 // And mail holding the words, as Graph would find it.
                 menu.cfg.m365_mail = true;
                 let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
                 let message = |subject: String, from: &str, ago: u64| crate::m365::graph::Message { subject, from: from.into(), received: now - ago, web_link: "https://outlook.office.com/mail".into() };
-                let mail = vec![message(format!("{} budget review", menu.query.trim()), "Megan Bowen", 3600), message(format!("Re: {} offsite", menu.query.trim()), "Nestor Wilke", 26 * 3600)]; // i18n-ignore: example mail for pictures
+                let mail: Vec<crate::m365::graph::Message> = [
+                    ("Q3 budget review", "Megan Bowen", 3600), // i18n-ignore: example mail for pictures
+                    ("Re: Budget for the Lisbon offsite", "Nestor Wilke", 26 * 3600), // i18n-ignore: example mail for pictures
+                    ("Design review notes", "Sam Rivera", 5 * 3600), // i18n-ignore: example mail for pictures
+                    ("Lunch on Friday?", "Sam Martin", 50 * 3600), // i18n-ignore: example mail for pictures
+                ]
+                .iter()
+                .filter(|(subject, from, _)| subject.to_lowercase().contains(&typed) || from.to_lowercase().split(' ').any(|w| w.starts_with(&typed)))
+                .map(|(subject, from, ago)| message(subject.to_string(), from, *ago))
+                .collect();
                 menu.providers.mail.show(crate::providers::mail_rows(mail));
                 menu.assemble_rows();
             }
@@ -1367,10 +1385,12 @@ impl Menu {
         let elapsed = self.started.elapsed();
         let apps_ready = !self.apps.read().unwrap().is_empty() && self.cfg.pins_seeded;
         let results_ready = self.options.query.is_none() || self.file_micros.is_some();
+        let bookmarks_ready = self.options.query.is_none() || !(self.cfg.bookmarks_search && self.cfg.bookmarks_browsers) || self.providers.bookmarks.generation() > 0;
         let ready = self.frames >= 120
             && elapsed > Duration::from_millis(1200)
             && apps_ready
             && results_ready
+            && bookmarks_ready
             && self.settings.is_settled()
             && self.icons.is_idle();
         if !self.shot_requested && (ready || elapsed > Duration::from_secs(25)) {
@@ -1474,7 +1494,9 @@ impl eframe::App for Menu {
         // The helpers for bookmarks and what's playing only run while their settings are on.
         let shot = self.is_shot();
         self.media.set_on(self.cfg.media_controls && !shot);
-        self.providers.bookmarks.on.store(self.cfg.bookmarks_search && self.cfg.bookmarks_browsers && !shot, Ordering::Relaxed);
+        // A picture of a search reads them too, so it shows what the search would find.
+        let shot_searches = shot && self.options.query.is_some();
+        self.providers.bookmarks.on.store(self.cfg.bookmarks_search && self.cfg.bookmarks_browsers && (!shot || shot_searches), Ordering::Relaxed);
         if self.cfg.bookmarks_search {
             self.providers.bookmarks.keep_own(&self.cfg, &crate::bookmarks::bookmarks_of(self.policy.added("/bookmarks")));
         }
@@ -1519,10 +1541,11 @@ impl eframe::App for Menu {
             crate::customize::show_window(self, &ctx);
         }
 
-        // Results just came in and nothing is picked: the best one gets Enter.
+        // Results just came in and nothing was picked with the keys: the best one gets Enter, also when better ones
+        // came in after the first.
         if !self.query.trim().is_empty() {
             let still_there = self.selected.is_some_and(|id| self.nav.iter().any(|n| n.id == id));
-            if !still_there {
+            if !still_there || !self.nav_by_keys {
                 self.selected = self.nav.first().map(|n| n.id);
             }
         }

@@ -33,7 +33,12 @@ impl Menu {
         }
         let mut child = ui.new_child(UiBuilder::new().max_rect(rect).layout(Layout::top_down(Align::Min)));
         child.set_clip_rect(rect.expand(1.0));
-        quiet_scroll(&mut child, ScrollArea::vertical().id_salt(salt).auto_shrink([false, false]), Id::unique(("bar", salt)), |ui| {
+        let mut scroll = ScrollArea::vertical().id_salt(salt).auto_shrink([false, false]);
+        // For a picture of the app list further down.
+        if let (Some(down), true, "apps") = (self.options.demo_scroll, self.is_shot(), salt) {
+            scroll = scroll.vertical_scroll_offset(down);
+        }
+        quiet_scroll(&mut child, scroll, Id::unique(("bar", salt)), |ui| {
             ui.set_width(ui.available_width());
             draw(self, ui);
         });
