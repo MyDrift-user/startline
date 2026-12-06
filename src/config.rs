@@ -162,7 +162,7 @@ impl Category {
             Category::People => tr("People"),
             Category::Mail => tr("Mail"),
             Category::Bookmarks => tr("Bookmarks"),
-            Category::Actions => tr("Quick actions"),
+            Category::Actions => tr("Answers"),
         }
     }
 }

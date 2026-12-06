@@ -379,10 +379,10 @@ Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modifi
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_SearchResults">Tipi di risultati</string>
-      <string id="E_SearchResults">Uno per riga, dal primo all'ultimo: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. Un tipo non indicato non viene mai mostrato. Actions sono le azioni rapide: la calcolatrice, la cronologia degli appunti e le uscite audio. Bookmarks richiede anche SearchBookmarks, People e Mail i loro criteri di Microsoft 365.
+      <string id="E_SearchResults">Uno per riga, dal primo all'ultimo: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. Un tipo non indicato non viene mai mostrato. Actions sono le risposte: la calcolatrice, la cronologia degli appunti, le uscite audio e i numeri di telefono da chiamare. Bookmarks richiede anche SearchBookmarks, People e Mail i loro criteri di Microsoft 365.
 
 Abilitato lo imposta sul valore qui sotto, e gli utenti non possono modificarlo. Disabilitato o Non configurato lascia la scelta a loro.</string>
-      <string id="R_SearchResults">Uno per riga, dal primo all'ultimo: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. Un tipo non indicato non viene mai mostrato. Actions sono le azioni rapide: la calcolatrice, la cronologia degli appunti e le uscite audio. Bookmarks richiede anche SearchBookmarks, People e Mail i loro criteri di Microsoft 365.
+      <string id="R_SearchResults">Uno per riga, dal primo all'ultimo: Apps, Settings, Bookmarks, Actions, Files, People, Mail, Web. Un tipo non indicato non viene mai mostrato. Actions sono le risposte: la calcolatrice, la cronologia degli appunti, le uscite audio e i numeri di telefono da chiamare. Bookmarks richiede anche SearchBookmarks, People e Mail i loro criteri di Microsoft 365.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_SearchMaxApps">Numero massimo di app nei risultati</string>

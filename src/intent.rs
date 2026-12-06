@@ -441,20 +441,20 @@ pub fn hint(control: Control, now: Value, want: Want) -> String {
     let next = resolve(control, now, want);
     match (control, now) {
         (_, Value::Loading) => tr("Checking...").into(),
-        (_, Value::Unavailable) => tr("Not available on this PC. Enter opens its Windows page").into(),
+        (_, Value::Unavailable) => tr("Not available on this PC, opens its Windows page").into(),
         (Control::Toggle, Value::On(on)) => match (asked, next) {
-            (true, Some(Value::On(true))) => tr("Enter turns it on").into(),
-            (true, Some(Value::On(false))) => tr("Enter turns it off").into(),
+            (true, Some(Value::On(true))) => tr("Turns it on").into(),
+            (true, Some(Value::On(false))) => tr("Turns it off").into(),
             (true, _) => (if on { tr("Already on") } else { tr("Already off") }).into(),
             _ => (if on { tr("On") } else { tr("Off") }).into(),
         },
         (Control::Slider { unit, .. }, Value::Number(value)) => match (asked, next) {
-            (true, Some(Value::Number(target))) => trf!("Enter sets it to {value}", value = format_number(target, unit)),
+            (true, Some(Value::Number(target))) => trf!("Sets it to {value}", value = format_number(target, unit)),
             (true, _) => trf!("Already at {value}", value = format_number(value, unit)),
             _ => tr("Drag to change").into(),
         },
         (Control::Choice(options), Value::Pick(current)) => match (asked, next) {
-            (true, Some(Value::Pick(index))) => trf!("Enter switches to {choice}", choice = tr(options[index])),
+            (true, Some(Value::Pick(index))) => trf!("Switches to {choice}", choice = tr(options[index])),
             _ => {
                 let choice = options.get(current).map_or("", |o| tr(*o));
                 trf!("Now: {choice}", choice = choice)
@@ -598,11 +598,11 @@ mod tests {
 
     #[test]
     fn the_line_under_the_name_says_what_enter_will_do() {
-        assert_eq!(hint(Control::Toggle, Value::On(false), Want::On), "Enter turns it on");
+        assert_eq!(hint(Control::Toggle, Value::On(false), Want::On), "Turns it on");
         assert_eq!(hint(Control::Toggle, Value::On(true), Want::On), "Already on");
         assert_eq!(hint(Control::Toggle, Value::On(true), Want::Nothing), "On");
         let minutes = Control::Slider { min: 0.0, max: 120.0, step: 1.0, unit: " min" };
-        assert_eq!(hint(minutes, Value::Number(10.0), Want::Set(0.0)), "Enter sets it to Never");
+        assert_eq!(hint(minutes, Value::Number(10.0), Want::Set(0.0)), "Sets it to Never");
         assert_eq!(hint(minutes, Value::Number(10.0), Want::Set(10.0)), "Already at 10 min");
     }
 }

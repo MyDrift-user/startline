@@ -661,7 +661,7 @@ impl Menu {
             return Some(Row { category: Category::Actions, name: tr("Set up an AI profile").into(), detail: tr("Settings > AI").into(), icon: Icon::Glyph('\u{E99A}'), kind: RowKind::Run(Do::Customize), path: None });
         };
         let name = if question.is_empty() { crate::trf!("Ask {profile}", profile = profile.name) } else { question.to_string() };
-        let detail = if question.is_empty() { tr("Type a question after the keyword").to_string() } else { crate::trf!("Ask {profile}, Enter sends it", profile = profile.name) };
+        let detail = if question.is_empty() { tr("Type a question after the keyword").to_string() } else { crate::trf!("Ask {profile}", profile = profile.name) };
         Some(Row { category: Category::Actions, name, detail, icon: Icon::Glyph('\u{E99A}'), kind: RowKind::Ask(question.to_string()), path: None })
     }
 

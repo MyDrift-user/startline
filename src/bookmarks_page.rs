@@ -56,7 +56,7 @@ pub fn bookmark_of(draft: &Draft) -> Option<Bookmark> {
 
 pub fn draw_quick_actions(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
     let policy = menu.policy.clone();
-    heading(ui, tr("Quick actions"), pal);
+    heading(ui, tr("Answers"), pal);
     card(ui, pal, |ui| {
         policy.lock(ui, &["SearchCalculator"], |ui| switch_line(ui, tr("Calculator"), tr("Sums with functions, number bases, conversions between hundreds of units such as 5 km in mi or 60 W * 3 h to kWh, dates such as today + 30 days, and times elsewhere such as time in tokyo. Enter copies the result."), &mut menu.cfg.quick_calculator, pal));
         let calculator = menu.cfg.quick_calculator;

@@ -5,6 +5,8 @@ What changed for people using Startline, compared with the version before. A rel
 ## Unreleased
 
 ### Search
+- The calculator, clipboard, sound output and phone rows are under "Answers" in the results, so they no longer share a name with the Quick actions section of the menu; their Settings card is called Answers too
+- The line under a result says what it is ("Currency, rates of 2026-12-04", "Turns it on"), and no longer what Enter does: that is in the tooltip, as for the other results
 - Enter opens the Best match also when it came in after other results, such as a bookmark found after a file; the first result to arrive no longer keeps the selection unless you moved it with the keys
 
 ## 0.0.3
