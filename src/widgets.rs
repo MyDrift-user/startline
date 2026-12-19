@@ -302,6 +302,11 @@ pub fn section_title(ui: &mut Ui, text: &str, pal: Pal) {
     ui.add_space(3.0);
 }
 
+/// What a button that isn't the main one is filled with: a shade off the cards it sits on.
+pub fn button_fill(pal: &Pal) -> Color32 {
+    mix(pal.surface, pal.text, 0.07)
+}
+
 pub fn pill_button(ui: &mut Ui, text: &str, pal: Pal, primary: bool) -> Response {
     let font = FontId::proportional(13.0);
     let classic = pal.style.is_classic();
@@ -310,7 +315,7 @@ pub fn pill_button(ui: &mut Ui, text: &str, pal: Pal, primary: bool) -> Response
     } else if classic {
         (Color32::from_rgb(244, 244, 240), Color32::BLACK)
     } else {
-        (pal.surface, pal.text)
+        (button_fill(&pal), pal.text)
     };
     let galley = line_galley(ui, text, font, color, 400.0);
     let size = galley.size() + vec2(24.0, 12.0);
@@ -322,7 +327,7 @@ pub fn pill_button(ui: &mut Ui, text: &str, pal: Pal, primary: bool) -> Response
         ui.painter().rect_stroke(rect, pal.radius, Stroke::new(1.0, border), StrokeKind::Inside);
     } else {
         ui.painter().rect_filled(rect, pal.radius, fill);
-        if !primary && pal.style != Experience::Startline {
+        if !primary {
             ui.painter().rect_stroke(rect, pal.radius, Stroke::new(1.0, pal.line), StrokeKind::Inside);
         }
     }
@@ -682,7 +687,9 @@ pub fn apply_style(ctx: &Context, look: &Look) {
         widget.fg_stroke.color = pal.text;
     }
     visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, pal.line);
-    visuals.widgets.inactive.weak_bg_fill = pal.surface;
+    // A button is a shape of its own on a card too, in light and dark: a shade off the card and an outline.
+    visuals.widgets.inactive.weak_bg_fill = button_fill(&pal);
+    visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, pal.line);
     visuals.widgets.inactive.bg_fill = mix(pal.surface, pal.text, 0.16);
     visuals.widgets.hovered.weak_bg_fill = pal.hover;
     visuals.widgets.hovered.bg_fill = mix(pal.surface, pal.text, 0.24);

@@ -470,19 +470,21 @@ impl Policies {
         self.fixed.set.contains(PINS) || self.defaults.set.contains(PINS)
     }
 
-    /// Dims and switches off what's inside when any of these policies is in force, with a lock beside it that says so in
-    /// its tooltip. The lock sits in the card's margin, so nothing moves.
+    /// Dims and switches off what's inside when any of these policies is in force, with a lock in a slot of its own at
+    /// the right end, beside the control, that says so in its tooltip. The label stays where every label is.
     pub fn lock<R>(&self, ui: &mut Ui, keys: &[&str], add: impl FnOnce(&mut Ui) -> R) -> R {
-        let free = !keys.iter().any(|key| self.is_set(key));
-        let inner = ui.add_enabled_ui(free, add);
-        if !free {
-            let quiet = ui.visuals().weak_text_color();
-            let rect = inner.response.rect;
-            let spot = egui::Rect::from_center_size(egui::pos2(rect.left() - 7.0, rect.top() + 17.0), egui::vec2(12.0, 16.0));
-            ui.painter().text(spot.center(), egui::Align2::CENTER_CENTER, '\u{E72E}', crate::widgets::icon_font(10.0), quiet);
-            ui.interact(spot, ui.scope_id().with(("managed", keys)), egui::Sense::hover()).on_hover_text(tr("Managed by your organization"));
-            inner.response.on_hover_text(tr("Managed by your organization"));
+        if !keys.iter().any(|key| self.is_set(key)) {
+            return add(ui);
         }
+        const SLOT: f32 = 24.0;
+        let room = ui.available_rect_before_wrap();
+        let narrower = egui::Rect::from_min_max(room.min, egui::pos2(room.right() - SLOT, room.bottom()));
+        let inner = ui.scope_builder(egui::UiBuilder::new().max_rect(narrower), |ui| ui.add_enabled_ui(false, add).inner);
+        let rect = inner.response.rect;
+        let spot = egui::Rect::from_center_size(egui::pos2(room.right() - SLOT / 2.0 + 4.0, rect.top() + rect.height().min(34.0) / 2.0), egui::vec2(16.0, 18.0));
+        ui.painter().text(spot.center(), egui::Align2::CENTER_CENTER, '\u{E72E}', crate::widgets::icon_font(11.0), ui.visuals().weak_text_color());
+        ui.interact(spot, ui.scope_id().with(("managed", keys)), egui::Sense::hover()).on_hover_text(tr("Managed by your organization"));
+        inner.response.on_hover_text(tr("Managed by your organization"));
         inner.inner
     }
 

@@ -157,28 +157,38 @@ fn machine_may_update(policy: &Policies, switch: Option<bool>) -> bool {
     switch.unwrap_or(true)
 }
 
-/// The settings page's switch for a PC-wide install, as the task can't read anyone's settings: 0 or 1 in this file.
-fn machine_switch_file() -> Option<PathBuf> {
-    Some(PathBuf::from(std::env::var_os("ProgramData")?).join("Startline").join("auto-update.txt")) // i18n-ignore: folder name
-}
+/// The settings page's switch for a PC-wide install, which the task reads as it can't read anyone's settings: a DWORD
+/// under HKLM, which only an administrator can write. (Before, a file in ProgramData that any account could write
+/// first; it's no longer read.)
+const MACHINE_KEY: &str = "Software\\Startline";
+const MACHINE_VALUE: &str = "AutomaticUpdates";
 
-/// What the switch says, if anyone has used it.
+/// What the switch says, if an administrator has set it.
 pub fn machine_switch() -> Option<bool> {
-    let text = std::fs::read_to_string(machine_switch_file()?).ok()?;
-    match text.trim() {
-        "0" => Some(false),
-        "1" => Some(true),
-        _ => None,
-    }
+    crate::platform::reg_dword(windows::Win32::System::Registry::HKEY_LOCAL_MACHINE, MACHINE_KEY, MACHINE_VALUE).map(|v| v != 0)
 }
 
-/// Writing it needs no admin rights, but only the account that first wrote it, or an admin, can change it.
+/// Writes the switch; fails without administrator rights.
+pub fn write_machine_switch(on: bool) -> bool {
+    use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, REG_DWORD, RegSetKeyValueW};
+    let (key, name) = (crate::platform::wide(MACHINE_KEY), crate::platform::wide(MACHINE_VALUE));
+    let value = u32::from(on);
+    unsafe { RegSetKeyValueW(HKEY_LOCAL_MACHINE, windows::core::PCWSTR(key.as_ptr()), windows::core::PCWSTR(name.as_ptr()), REG_DWORD.0, Some(&value as *const u32 as *const _), 4) }.is_ok()
+}
+
+/// Sets the switch for the whole PC: straight away with administrator rights, else by asking Windows for them (the
+/// person sees Windows's prompt). Runs on a thread of its own; the page shows what the Registry says after.
 pub fn set_machine_switch(on: bool) -> Result<(), String> {
-    let Some(file) = machine_switch_file() else { return Ok(()) };
-    if let Some(dir) = file.parent() {
-        let _ = std::fs::create_dir_all(dir);
+    if write_machine_switch(on) {
+        return Ok(());
     }
-    std::fs::write(&file, if on { "1" } else { "0" }).map_err(|_| tr("Another account set this for the whole PC. That account or an administrator can change it").to_string())
+    std::thread::spawn(move || {
+        let done = crate::platform::run_self_elevated(if on { "--machine-auto-update on" } else { "--machine-auto-update off" }); // i18n-ignore: command line
+        if done != Some(0) {
+            crate::log::info("automatic updates for the whole PC weren't changed: no administrator rights"); // i18n-ignore: a log line
+        }
+    });
+    Ok(())
 }
 
 // ---- How this copy was installed ----
@@ -813,6 +823,12 @@ pub fn handle_command_line() -> Option<i32> {
             Some(0)
         }
         Some("--update-service") => Some(run_service()),
+        // Started with administrator rights by the settings page: 0 when the switch is written, 1 when it couldn't be.
+        Some("--machine-auto-update") => Some(match args.get(1).map(String::as_str) {
+            Some("on") => i32::from(!write_machine_switch(true)),
+            Some("off") => i32::from(!write_machine_switch(false)),
+            _ => 2,
+        }),
         Some("--update-now") => Some(run_now()),
         Some("--finish-update") => Some(finish_update(&args)),
         // for the update test: signs a list with the test build's published key
