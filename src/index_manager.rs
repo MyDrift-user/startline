@@ -51,6 +51,9 @@ pub struct WalkLog {
     pub walked: HashMap<String, u64>,
     /// Places whose watch lost track of changes since they were last read.
     pub overflowed: Vec<String>,
+    /// The watch saw changes that aren't in the saved index yet. Still set at the next start means Startline ended
+    /// without saving them, so the watched places are read again rather than trusted.
+    pub unsaved: bool,
 }
 
 impl WalkLog {
@@ -153,13 +156,16 @@ impl Gate {
 }
 
 /// Reads these places, each with as many threads as its disk takes. `store` receives finished pieces, so a first-time
-/// index can answer searches while it is still growing.
-fn walk_places(places: &[(String, PlaceKind)], params: &IndexParams, counter: &AtomicUsize, store: &mut dyn FnMut(&mut dyn FnMut(&mut Index))) {
+/// index can answer searches while it is still growing. Returns the places that could be read: a share that's offline
+/// or a drive that's gone isn't, and keeps what the index knew of it.
+fn walk_places(places: &[(String, PlaceKind)], params: &IndexParams, counter: &AtomicUsize, store: &mut dyn FnMut(&mut dyn FnMut(&mut Index))) -> Vec<String> {
     let rules = params.rules();
+    let mut read = Vec::new();
     for (root, kind) in places {
         if !std::path::Path::new(root).is_dir() {
             continue;
         }
+        read.push(root.clone());
         let gate = Gate::for_place(*kind);
         let Ok(pool) = rayon::ThreadPoolBuilder::new().num_threads(kind.threads()).start_handler(|_| platform::background_mode()).build() else { continue };
         let mut root_entry = NO_PARENT;
@@ -190,13 +196,36 @@ fn walk_places(places: &[(String, PlaceKind)], params: &IndexParams, counter: &A
             store(&mut |index| index.append_listing(root_entry, 1, &listing));
         }
     }
+    read
 }
 
 enum Cmd {
     Reindex(IndexParams),
     Change(Change),
     Overflow(String),
+    /// What was read, and the places it holds.
     WalkDone(Index, Vec<String>),
+    /// Save now if anything changed, then say so.
+    Save(Sender<()>),
+}
+
+/// How often changes the watch saw are saved, besides on the way out and after each full read.
+const SAVE_EVERY: Duration = Duration::from_secs(30 * 60);
+/// How often the index thread looks at what's due, whatever else is going on.
+const TICK: Duration = Duration::from_secs(60);
+/// How long a place whose watch overflowed has to stay calm before it's read again, so one burst costs one read.
+const OVERFLOW_SETTLE: Duration = Duration::from_secs(10);
+
+static SAVER: Mutex<Option<Sender<Cmd>>> = Mutex::new(None);
+
+/// Saves what the watch saw since the last save, waiting at most a few seconds. Call on the way out: the next start
+/// then trusts the saved index instead of reading every watched place again.
+pub fn save_before_exit() {
+    let Some(tx) = SAVER.lock().ok().and_then(|s| s.clone()) else { return };
+    let (done, wait) = mpsc::channel();
+    if tx.send(Cmd::Save(done)).is_ok() {
+        let _ = wait.recv_timeout(Duration::from_secs(5));
+    }
 }
 
 pub struct IndexStatus {
@@ -231,6 +260,10 @@ struct Keeper {
     due_idle: Vec<String>,
     dirty: bool,
     last_save: Instant,
+    /// Places whose watch overflowed, and when it last did: read once they've been calm a while.
+    overflowed_at: HashMap<String, Instant>,
+    /// The last run ended with changes unsaved: the first plan reads every watched place.
+    lost_changes: bool,
 }
 
 impl Keeper {
@@ -268,13 +301,14 @@ impl Keeper {
         for root in &params.roots {
             let kind = self.kind(root);
             let last = self.log.walked.get(root).copied();
-            let overflowed = self.log.overflowed.contains(root);
+            let overflowed = self.lost_changes || self.log.overflowed.contains(root);
             match plan(kind, in_index.contains(root), last, rules_changed, overflowed, now) {
                 Plan::Walk => push_once(&mut self.due, root),
                 Plan::WalkWhenIdle => push_once(&mut self.due_idle, root),
                 Plan::Keep => {}
             }
         }
+        self.lost_changes = false;
         self.active = Some(params);
         self.start_due();
     }
@@ -283,8 +317,11 @@ impl Keeper {
     fn watch(&mut self, params: &IndexParams) {
         self.watchers.clear();
         let watched: Vec<String> = params.roots.iter().filter(|r| self.kind(r).watched()).cloned().collect();
+        // Startline's own saves change its data folder: never a change worth indexing, whatever the rules say.
+        let mut rules = self.rules.clone();
+        rules.paths.push(matching::lower(crate::config::data_dir().to_string_lossy().trim_end_matches('\\')));
         for root in &watched {
-            let (tx, rules, root_path) = (self.tx.clone(), self.rules.clone(), root.clone());
+            let (tx, rules, root_path) = (self.tx.clone(), rules.clone(), root.clone());
             let watcher = platform::DirWatcher::start(root, move |event| {
                 let change = |rel: &str, make: fn(String) -> Change| {
                     let path = join(&root_path, rel);
@@ -341,7 +378,7 @@ impl Keeper {
             let started = Instant::now();
             let first_time = index.read().map(|i| i.len() == 0).unwrap_or(false);
             let mut private = Index::default();
-            walk_places(&places, &params, &status.walked, &mut |edit: &mut dyn FnMut(&mut Index)| {
+            let read = walk_places(&places, &params, &status.walked, &mut |edit: &mut dyn FnMut(&mut Index)| {
                 if first_time {
                     if let Ok(mut live) = index.write() {
                         edit(&mut live);
@@ -352,7 +389,7 @@ impl Keeper {
             });
             status.last_walk_ms.store(started.elapsed().as_millis() as u64, Ordering::Relaxed);
             let finished = if first_time { index.write().map(|mut live| std::mem::take(&mut *live)).unwrap_or_default() } else { private };
-            let _ = tx.send(Cmd::WalkDone(finished, roots));
+            let _ = tx.send(Cmd::WalkDone(finished, read));
         });
     }
 
@@ -360,12 +397,14 @@ impl Keeper {
         self.walking.clear();
         self.status.walking.store(false, Ordering::Relaxed);
         let Some(params) = self.active.clone() else { return };
-        // The places that weren't read keep their part of the index; the ones that were get what was just read.
-        let mut merged = self.index.read().map(|live| live.copy_roots(&|r: &str| params.roots.iter().any(|p| p == r) && !roots.iter().any(|w| w == r))).unwrap_or_default();
-        merged.append_roots(&walked, &|r: &str| params.roots.iter().any(|p| p == r));
-        for change in self.pending.drain(..) {
-            merged.apply(&change, &params, &self.rules);
+        let searched = |r: &str| params.roots.iter().any(|p| p == r);
+        // The places that were read get what was just read; the others keep their part of the index.
+        let mut merged = if walked.root_names().iter().all(|r| searched(r)) { walked } else { walked.copy_roots(&searched) };
+        if let Ok(live) = self.index.read() {
+            merged.append_roots(&live, &|r: &str| searched(r) && !roots.iter().any(|w| w == r));
         }
+        let pending = std::mem::take(&mut self.pending);
+        merged.apply_all(&pending, &params, &self.rules);
         let _ = merged.save(params.rules_fingerprint());
         if let Ok(mut live) = self.index.write() {
             *live = merged;
@@ -375,10 +414,90 @@ impl Keeper {
             self.log.walked.insert(root.clone(), now);
             self.log.overflowed.retain(|r| r != root);
         }
+        // A burst too big to replay left its places due again: until they're read, what's saved isn't complete.
+        self.log.unsaved = !self.due.is_empty();
         self.log.save();
         self.dirty = false;
         self.last_save = Instant::now();
         self.start_due();
+    }
+
+    /// Writes down a batch of changes the watch reported. The disk is read first and the index locked only to write.
+    fn changes(&mut self, mut batch: Vec<Change>) {
+        let Some(params) = self.active.clone() else { return };
+        batch.dedup();
+        self.ensure_lookup();
+        let needs = self.index.read().map(|live| live.needs_disk(&batch)).unwrap_or_default();
+        let seen: Vec<Seen> = batch.iter().zip(needs).map(|(c, need)| if need { c.look(&params, &self.rules) } else { Seen::Nothing }).collect();
+        if let Ok(mut live) = self.index.write() {
+            for (change, seen) in batch.iter().zip(seen) {
+                live.apply_seen(change, seen);
+            }
+        }
+        if !self.dirty {
+            self.dirty = true;
+            self.log.unsaved = true;
+            self.log.save();
+        }
+        if !self.walking.is_empty() {
+            self.pending.extend(batch);
+            // A huge burst (an unpacked archive, say): the walk may have seen some of it, so its places are read once
+            // more afterwards rather than replaying thousands of events.
+            if self.pending.len() > 20_000 {
+                self.pending.clear();
+                for root in self.walking.clone() {
+                    push_once(&mut self.due, &root);
+                }
+            }
+            return;
+        }
+        // Temporary files saved and renamed leave a trail of gone entries: copy the index clean now and then.
+        // Only this thread changes the index while no walk runs, so the copy made under the read lock is still current.
+        let clean = self.index.read().ok().filter(|live| live.wants_compacting()).map(|live| live.compacted());
+        if let Some(clean) = clean {
+            if let Ok(mut live) = self.index.write() {
+                *live = clean;
+            }
+        }
+    }
+
+    /// Builds the path table off to the side, so the index is locked only to put it in.
+    fn ensure_lookup(&self) {
+        let Some((len, table)) = self.index.read().ok().filter(|live| live.slots.is_empty()).map(|live| (live.len(), live.lookup_table())) else { return };
+        if let Ok(mut live) = self.index.write() {
+            if live.slots.is_empty() {
+                if live.len() == len { live.slots = table } else { live.build_lookup() }
+            }
+        }
+    }
+
+    fn save(&mut self) {
+        if !self.dirty {
+            return;
+        }
+        if let (Some(params), Ok(live)) = (&self.active, self.index.read()) {
+            let _ = live.save(params.rules_fingerprint());
+        }
+        self.dirty = false;
+        self.last_save = Instant::now();
+        // The live index holds every change, a burst too big to replay included.
+        self.log.unsaved = false;
+        self.log.save();
+    }
+
+    /// Places whose watch overflowed and has been calm long enough are read again.
+    fn settle_overflows(&mut self) {
+        let calm: Vec<String> = self.overflowed_at.iter().filter(|(_, at)| at.elapsed() >= OVERFLOW_SETTLE).map(|(r, _)| r.clone()).collect();
+        for root in calm {
+            self.overflowed_at.remove(&root);
+            push_once(&mut self.due, &root);
+        }
+        self.start_due();
+    }
+
+    /// When the loop has to wake next, whatever arrives.
+    fn next_wake(&self, tick_at: Instant) -> Instant {
+        self.overflowed_at.values().map(|at| *at + OVERFLOW_SETTLE).fold(tick_at, Instant::min)
     }
 
     fn tick(&mut self) {
@@ -395,12 +514,41 @@ impl Keeper {
         }
         self.start_due();
         self.start_idle();
-        if self.dirty && self.walking.is_empty() && self.last_save.elapsed() > Duration::from_secs(300) {
-            if let (Some(params), Ok(live)) = (&self.active, self.index.read()) {
-                let _ = live.save(params.rules_fingerprint());
+        if self.walking.is_empty() && self.last_save.elapsed() > SAVE_EVERY {
+            self.save();
+        }
+    }
+
+    /// Handles everything that has come in, the watch's changes as one batch at a time.
+    fn handle(&mut self, cmds: Vec<Cmd>) {
+        let mut batch = Vec::new();
+        for cmd in cmds {
+            if let Cmd::Change(change) = cmd {
+                batch.push(change);
+                continue;
             }
-            self.dirty = false;
-            self.last_save = Instant::now();
+            if !batch.is_empty() {
+                self.changes(std::mem::take(&mut batch));
+            }
+            match cmd {
+                Cmd::Reindex(p) => self.reindex(p),
+                Cmd::Overflow(root) => {
+                    // Too much changed at once for Windows to list: this place is read again once it calms down, and
+                    // remembered as such in case Startline closes first.
+                    push_once(&mut self.log.overflowed, &root);
+                    self.log.save();
+                    self.overflowed_at.insert(root, Instant::now());
+                }
+                Cmd::WalkDone(finished, roots) => self.walk_done(finished, roots),
+                Cmd::Save(done) => {
+                    self.save();
+                    let _ = done.send(());
+                }
+                Cmd::Change(_) => {}
+            }
+        }
+        if !batch.is_empty() {
+            self.changes(batch);
         }
     }
 }
@@ -414,17 +562,25 @@ fn push_once(list: &mut Vec<String>, root: &str) {
 impl IndexManager {
     /// Loads the saved index right away; what needs reading again is read in the background.
     pub fn start(params: IndexParams) -> IndexManager {
-        let log = WalkLog::load();
-        // An index saved under other rules still answers until its places are read again.
-        let cached = Index::load().map(|(index, _)| index).unwrap_or_default();
-        let index = Arc::new(RwLock::new(cached));
+        let index = Arc::new(RwLock::new(Index::default()));
         let status = Arc::new(IndexStatus { walking: AtomicBool::new(false), walked: AtomicUsize::new(0), last_walk_ms: AtomicU64::new(0) });
         let (tx, rx) = mpsc::channel::<Cmd>();
         let manager = IndexManager { index: index.clone(), status: status.clone(), tx: tx.clone() };
+        if let Ok(mut saver) = SAVER.lock() {
+            *saver = Some(tx.clone());
+        }
         let _ = tx.send(Cmd::Reindex(params));
         std::thread::Builder::new()
             .name("index".into())
             .spawn(move || {
+                // The saved index is read here, not on the way to the first frame. An index saved under other rules
+                // still answers until its places are read again.
+                if let Some((cached, _)) = Index::load() {
+                    if let Ok(mut live) = index.write() {
+                        *live = cached;
+                    }
+                }
+                let log = WalkLog::load();
                 // Folders a watch reports are read on this thread: background mode here too.
                 platform::background_mode();
                 let mut keeper = Keeper {
@@ -434,7 +590,6 @@ impl IndexManager {
                     active: None,
                     rules: Rules::default(),
                     kinds: HashMap::new(),
-                    log,
                     watchers: Vec::new(),
                     pending: Vec::new(),
                     walking: Vec::new(),
@@ -442,39 +597,33 @@ impl IndexManager {
                     due_idle: Vec::new(),
                     dirty: false,
                     last_save: Instant::now(),
+                    overflowed_at: HashMap::new(),
+                    lost_changes: log.unsaved,
+                    log,
                 };
+                // On a deadline, so a steady trickle of changes can't keep it from coming round.
+                let mut tick_at = Instant::now() + TICK;
                 loop {
-                    match rx.recv_timeout(Duration::from_secs(60)) {
-                        Ok(Cmd::Reindex(p)) => keeper.reindex(p),
-                        Ok(Cmd::Change(change)) => {
-                            let Some(p) = keeper.active.clone() else { continue };
-                            if let Ok(mut live) = keeper.index.write() {
-                                live.apply(&change, &p, &keeper.rules);
+                    let wake = keeper.next_wake(tick_at);
+                    match rx.recv_timeout(wake.saturating_duration_since(Instant::now())) {
+                        Ok(first) => {
+                            // Whatever else is already waiting goes in the same round, up to a limit.
+                            let mut cmds = vec![first];
+                            while cmds.len() < 50_000 {
+                                let Ok(more) = rx.try_recv() else { break };
+                                cmds.push(more);
                             }
-                            keeper.dirty = true;
-                            if !keeper.walking.is_empty() {
-                                keeper.pending.push(change);
-                                // A huge burst (an unpacked archive, say): the walk may have seen some of it, so its
-                                // places are read once more afterwards rather than replaying thousands of events.
-                                if keeper.pending.len() > 20_000 {
-                                    keeper.pending.clear();
-                                    for root in keeper.walking.clone() {
-                                        push_once(&mut keeper.due, &root);
-                                    }
-                                }
-                            }
+                            keeper.handle(cmds);
                         }
-                        Ok(Cmd::Overflow(root)) => {
-                            // Too much changed at once for Windows to list: this place is read again, and remembered
-                            // as such in case Startline closes first.
-                            push_once(&mut keeper.log.overflowed, &root);
-                            keeper.log.save();
-                            push_once(&mut keeper.due, &root);
-                            keeper.start_due();
-                        }
-                        Ok(Cmd::WalkDone(finished, roots)) => keeper.walk_done(finished, roots),
-                        Err(RecvTimeoutError::Timeout) => keeper.tick(),
+                        Err(RecvTimeoutError::Timeout) => {}
                         Err(RecvTimeoutError::Disconnected) => break,
+                    }
+                    if !keeper.overflowed_at.is_empty() {
+                        keeper.settle_overflows();
+                    }
+                    if Instant::now() >= tick_at {
+                        keeper.tick();
+                        tick_at = Instant::now() + TICK;
                     }
                 }
             })
@@ -548,7 +697,7 @@ mod tests {
 
     #[test]
     fn a_walk_log_survives_saving() {
-        let log = WalkLog { rules: 7, walked: [("C:\\Users\\me".to_string(), NOW)].into(), overflowed: vec!["D:\\".into()] };
+        let log = WalkLog { rules: 7, walked: [("C:\\Users\\me".to_string(), NOW)].into(), overflowed: vec!["D:\\".into()], unsaved: true };
         let text = serde_json::to_string(&log).unwrap();
         assert_eq!(serde_json::from_str::<WalkLog>(&text).unwrap(), log);
         assert_eq!(serde_json::from_str::<WalkLog>("{}").unwrap(), WalkLog::default(), "an older or missing file reads as never walked");

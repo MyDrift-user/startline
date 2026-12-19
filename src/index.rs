@@ -43,6 +43,11 @@ pub struct Index {
     /// Lowercase names, each followed by a zero so a match can't run over two names.
     lower: Vec<u8>,
     orig: Vec<u8>,
+    /// Entries by folder and lowercase name, so a path Windows reports is found without a scan: open addressing,
+    /// each slot an entry's number plus one, zero for free. Empty until the index thread first needs it.
+    slots: Vec<u32>,
+    /// Entries marked gone since the index was last copied clean.
+    dead: usize,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -84,7 +89,9 @@ impl Index {
         self.lower.push(0);
         self.orig.extend_from_slice(name_bytes);
         self.entries.push(entry);
-        (self.entries.len() - 1) as u32
+        let idx = (self.entries.len() - 1) as u32;
+        self.remember(idx);
+        idx
     }
 
     fn lower_name(&self, e: &Entry) -> &[u8] {
@@ -138,27 +145,111 @@ impl Index {
         true
     }
 
-    /// Finds an entry by its full path. Used when Windows reports that a file changed.
+    /// Finds a live entry by its full path, folder by folder from the searched place down, so nothing inside a
+    /// removed folder is found. Used when Windows reports that a file changed.
     fn find_path(&self, path: &str) -> Option<usize> {
         let lowered = matching::lower(path.trim_end_matches('\\'));
-        let last = lowered.rsplit('\\').next()?;
-        for pos in memmem::find_iter(&self.lower, last.as_bytes()) {
-            let idx = self.entries.partition_point(|e| (e.lower_off as usize) <= pos);
-            if idx == 0 {
-                continue;
+        let bytes = lowered.as_bytes();
+        // A root's stored name is its whole path: try each folder along the way as one, the shortest first.
+        let ends = bytes.iter().enumerate().filter(|&(i, &b)| b == b'\\' && i > 0).map(|(i, _)| i).chain([bytes.len()]);
+        for end in ends {
+            let Some(root) = self.child(NO_PARENT, &bytes[..end]) else { continue };
+            let rest = lowered.get(end..).unwrap_or("");
+            let mut cur = Some(root);
+            for part in rest.split('\\').filter(|p| !p.is_empty()) {
+                cur = cur.and_then(|parent| self.child(parent as u32, part.as_bytes()));
             }
-            let e = &self.entries[idx - 1];
-            if (e.lower_off as usize) != pos || e.lower_len as usize != last.len() {
-                continue;
-            }
-            if e.flags & FLAG_DEAD == 0 && matching::lower(&self.full_path(idx - 1)).trim_end_matches('\\') == lowered {
-                return Some(idx - 1);
+            if cur.is_some() {
+                return cur;
             }
         }
-        // A root's stored name is its whole path.
-        self.entries.iter().position(|e| {
-            e.flags & FLAG_ROOT != 0 && self.lower_name(e).strip_suffix(b"\\").unwrap_or(self.lower_name(e)) == lowered.as_bytes()
-        })
+        None
+    }
+
+    /// A root's key is its path without a closing backslash, so "C:\" is found as "c:".
+    fn key_name(&self, e: &Entry) -> &[u8] {
+        let name = self.lower_name(e);
+        if e.parent == NO_PARENT { name.strip_suffix(b"\\").unwrap_or(name) } else { name }
+    }
+
+    fn slot_key(parent: u32, name: &[u8]) -> usize {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        parent.hash(&mut h);
+        h.write(name);
+        h.finish() as usize
+    }
+
+    /// The live entry in this folder (`NO_PARENT` for the searched places) with this lowercase name.
+    fn child(&self, parent: u32, name: &[u8]) -> Option<usize> {
+        let is = |i: usize| {
+            let e = &self.entries[i];
+            e.parent == parent && e.flags & FLAG_DEAD == 0 && self.key_name(e) == name
+        };
+        if self.slots.is_empty() {
+            return (0..self.entries.len()).rev().find(|&i| is(i));
+        }
+        let mask = self.slots.len() - 1;
+        let mut at = Self::slot_key(parent, name) & mask;
+        loop {
+            match self.slots[at] {
+                0 => return None,
+                s if is(s as usize - 1) => return Some(s as usize - 1),
+                _ => at = (at + 1) & mask,
+            }
+        }
+    }
+
+    /// The table `child` uses, for every entry. Gone entries stay in it; `child` skips them.
+    fn lookup_table(&self) -> Vec<u32> {
+        let mut slots = vec![0u32; (self.entries.len() * 2 + 64).next_power_of_two()];
+        for i in 0..self.entries.len() {
+            Self::put(&mut slots, self.key_of(i), i);
+        }
+        slots
+    }
+
+    fn key_of(&self, i: usize) -> usize {
+        let e = &self.entries[i];
+        Self::slot_key(e.parent, self.key_name(e))
+    }
+
+    fn put(slots: &mut [u32], key: usize, i: usize) {
+        let mask = slots.len() - 1;
+        let mut at = key & mask;
+        while slots[at] != 0 {
+            at = (at + 1) & mask;
+        }
+        slots[at] = i as u32 + 1;
+    }
+
+    fn build_lookup(&mut self) {
+        self.slots = self.lookup_table();
+    }
+
+    /// Adds a new entry to the table, if there is one, growing it to stay at most half full.
+    fn remember(&mut self, idx: u32) {
+        if self.slots.is_empty() {
+            return;
+        }
+        if self.entries.len() * 2 > self.slots.len() {
+            self.build_lookup();
+        } else {
+            let key = self.key_of(idx as usize);
+            Self::put(&mut self.slots, key, idx as usize);
+        }
+    }
+
+    /// Whether so much is marked gone that a clean copy is worth making.
+    fn wants_compacting(&self) -> bool {
+        self.dead * 100 > self.entries.len() * 15
+    }
+
+    /// A copy without what's gone, ready to look paths up in.
+    fn compacted(&self) -> Index {
+        let mut out = self.copy_roots(&|_| true);
+        out.build_lookup();
+        out
     }
 
     fn append_listing(&mut self, parent: u32, depth: u8, listing: &Listing) {
@@ -216,7 +307,6 @@ impl Index {
         let total = self.entries.len();
         let chunk = (total / (rayon::current_num_threads() * 4).max(1)).max(4096);
         let ranges: Vec<_> = (0..total.div_ceil(chunk)).map(|i| i * chunk..((i + 1) * chunk).min(total)).collect();
-        let finder = memmem::Finder::new(q.needle.as_bytes());
         let cancel = SyncCancel(cancel);
         let now = platform::unix_now();
 
@@ -244,7 +334,7 @@ impl Index {
                     return (Vec::new(), Tally::default());
                 }
                 if mode == Mode::Direct {
-                    self.scan_range(range, &finder, &mut visit);
+                    self.scan_range(range, &q.finders[0], &mut visit);
                 } else {
                     for idx in range {
                         visit(idx);
@@ -328,12 +418,12 @@ impl Index {
             return None;
         }
         let mut score = match mode {
-            Mode::Direct => matching::score_token(name, q.needle.as_bytes())?,
+            Mode::Direct => matching::score_with(name, q.needle.as_bytes(), &q.finders[0])?,
             // Only a file type was typed: every name qualifies and the filter picks.
             Mode::Browse => 300,
         };
-        for token in &q.others {
-            match matching::score_token(name, token.as_bytes()) {
+        for (token, finder) in q.others.iter().zip(q.finders.iter().skip(1)) {
+            match matching::score_with(name, token.as_bytes(), finder) {
                 Some(s) if s > 200 => score += s / 4,
                 // Other words may name a parent folder: "taxes 2025" inside "2025\taxes.pdf".
                 _ if self.lower_path_contains(idx, token.as_bytes()) => score += 40,
@@ -439,13 +529,21 @@ impl Index {
         }
         let lower = bytes[lower_at..orig_at].to_vec();
         let orig = bytes[orig_at..].to_vec();
-        // A damaged cache must never index out of bounds later on.
-        let sound = entries.iter().enumerate().all(|(i, e)| {
-            (e.lower_off as usize + e.lower_len as usize) < lower.len().max(1)
-                && (e.orig_off as usize + e.orig_len as usize) <= orig.len()
-                && (e.parent == NO_PARENT || (e.parent as usize) < i)
-        });
-        sound.then_some((Index { entries, lower, orig }, fingerprint))
+        let mut index = Index { entries, lower, orig, ..Default::default() };
+        index.dead = index.entries.iter().filter(|e| e.flags & FLAG_DEAD != 0).count();
+        index.is_sound().then_some((index, fingerprint))
+    }
+
+    /// Whether every entry points inside the name blocks, each name comes after the one before it (the scan walks them
+    /// in order) and every folder comes before what it holds. A damaged cache must never index out of bounds later on.
+    fn is_sound(&self) -> bool {
+        let mut next_lower = 0usize;
+        self.entries.iter().enumerate().all(|(i, e)| {
+            let (lower_at, orig_end) = (e.lower_off as usize, e.orig_off as usize + e.orig_len as usize);
+            let fits = lower_at >= next_lower && lower_at + (e.lower_len as usize) < self.lower.len() && orig_end <= self.orig.len();
+            next_lower = lower_at + e.lower_len as usize + 1;
+            fits && (e.parent == NO_PARENT || (e.parent as usize) < i)
+        })
     }
 }
 
@@ -656,6 +754,8 @@ struct Query {
     terms: Vec<Term>,
     /// Why a regular expression couldn't be used.
     error: Option<String>,
+    /// The needle's finder, then one for each of the other words, built once per search.
+    finders: Vec<memmem::Finder<'static>>,
 }
 
 /// Words, with "quoted text" kept together, quotes and all.
@@ -757,8 +857,11 @@ fn parse_date(value: &str) -> Option<Vec<Term>> {
         "month" | "thismonth" => vec![Term::After(now.saturating_sub(30 * DAY))],
         "year" | "thisyear" => vec![Term::After(now.saturating_sub(365 * DAY))],
         _ => {
-            if let Some(rest) = value.strip_prefix(">=").or_else(|| value.strip_prefix('>')) {
+            if let Some(rest) = value.strip_prefix(">=") {
                 vec![Term::After(parse_day(rest)?.0)]
+            } else if let Some(rest) = value.strip_prefix('>') {
+                // After the day, the month or the year, not during it.
+                vec![Term::After(parse_day(rest)?.1)]
             } else if let Some(rest) = value.strip_prefix("<=") {
                 vec![Term::Before(parse_day(rest)?.1)]
             } else if let Some(rest) = value.strip_prefix('<') {
@@ -784,10 +887,14 @@ fn parse_filter(key: &str, value: &str, typed: &mut Vec<String>) -> Option<Vec<T
         "size" => {
             if let Some((from, to)) = value.split_once("..") {
                 vec![Term::SizeMin(parse_size(from)?), Term::SizeMax(parse_size(to)?)]
-            } else if let Some(rest) = value.strip_prefix(">=").or_else(|| value.strip_prefix('>')) {
+            } else if let Some(rest) = value.strip_prefix(">=") {
                 vec![Term::SizeMin(parse_size(rest)?)]
-            } else if let Some(rest) = value.strip_prefix("<=").or_else(|| value.strip_prefix('<')) {
+            } else if let Some(rest) = value.strip_prefix('>') {
+                vec![Term::SizeMin(parse_size(rest)?.saturating_add(1))]
+            } else if let Some(rest) = value.strip_prefix("<=") {
                 vec![Term::SizeMax(parse_size(rest)?)]
+            } else if let Some(rest) = value.strip_prefix('<') {
+                vec![Term::SizeMax(parse_size(rest)?.saturating_sub(1))]
             } else {
                 vec![Term::SizeMin(parse_size(value)?)]
             }
@@ -876,6 +983,7 @@ impl Query {
             out.needle = words.remove(i);
         }
         out.others = words;
+        out.finders = std::iter::once(&out.needle).chain(&out.others).map(|w| memmem::Finder::new(w.as_bytes()).into_owned()).collect();
         out
     }
 
@@ -1073,27 +1181,94 @@ fn join(base: &str, name: &str) -> String {
 
 // ---- Keeping it fresh ----
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Change {
     Added(String),
     Removed(String),
     Modified(String),
 }
 
+/// What the disk says about a changed item, read before the index is locked so the lock is held only to write it down.
+enum Seen {
+    Nothing,
+    File { mtime: u32, size: u64 },
+    Folder(Listing),
+}
+
+impl Change {
+    fn look(&self, params: &IndexParams, rules: &Rules) -> Seen {
+        match self {
+            Change::Removed(_) => Seen::Nothing,
+            Change::Modified(path) => match platform::stat(path) {
+                Some((_, mtime)) => Seen::File { mtime, size: platform::file_size(path).unwrap_or(0) },
+                None => Seen::Nothing,
+            },
+            Change::Added(path) => {
+                let Some((is_dir, mtime)) = platform::stat(path) else { return Seen::Nothing };
+                if platform::has_attributes(path, params.skip_attrs) {
+                    return Seen::Nothing;
+                }
+                if is_dir {
+                    let name = path.rsplit('\\').next().unwrap_or(path).to_string();
+                    Seen::Folder(walk(path, name, mtime, rules, &AtomicUsize::new(0), &Gate::none()))
+                } else {
+                    Seen::File { mtime, size: platform::file_size(path).unwrap_or(0) }
+                }
+            }
+        }
+    }
+}
+
+/// Lowercase paths, for telling what a batch of changes did earlier on.
+fn lower_key(path: &str) -> String {
+    matching::lower(path.trim_end_matches('\\'))
+}
+
 impl Index {
-    fn apply(&mut self, change: &Change, params: &IndexParams, rules: &Rules) {
+    /// Which changes of a batch need the disk read: a modified item the index holds; an added one the index doesn't
+    /// hold yet (or that went earlier in the batch), in a folder it holds, and not inside a folder added earlier in
+    /// the batch, whose reading covers it. Removals need nothing.
+    fn needs_disk(&self, changes: &[Change]) -> Vec<bool> {
+        let mut added = std::collections::HashSet::new();
+        let mut removed = std::collections::HashSet::new();
+        changes
+            .iter()
+            .map(|change| match change {
+                Change::Removed(path) => {
+                    removed.insert(lower_key(path));
+                    false
+                }
+                Change::Modified(path) => self.find_path(path).is_some(),
+                Change::Added(path) => {
+                    let key = lower_key(path);
+                    let mut up = key.as_str();
+                    let covered = std::iter::from_fn(|| {
+                        up = &up[..up.rfind('\\')?];
+                        Some(up)
+                    })
+                    .any(|folder| added.contains(folder));
+                    let Some((parent, _)) = path.rsplit_once('\\') else { return false };
+                    let wanted = !covered && self.find_path(parent).is_some() && (removed.contains(&key) || self.find_path(path).is_none());
+                    added.insert(key);
+                    wanted
+                }
+            })
+            .collect()
+    }
+
+    /// Writes down one change, with what was read from disk for it.
+    fn apply_seen(&mut self, change: &Change, seen: Seen) {
         match change {
             Change::Removed(path) => {
                 if let Some(idx) = self.find_path(path) {
                     self.entries[idx].flags |= FLAG_DEAD;
+                    self.dead += 1;
                 }
             }
             Change::Modified(path) => {
-                if let Some(idx) = self.find_path(path) {
-                    if let Some((_, mtime)) = platform::stat(path) {
-                        self.entries[idx].mtime = mtime;
-                        self.entries[idx].size = platform::file_size(path).unwrap_or(0);
-                    }
+                if let (Some(idx), Seen::File { mtime, size }) = (self.find_path(path), seen) {
+                    self.entries[idx].mtime = mtime;
+                    self.entries[idx].size = size;
                 }
             }
             Change::Added(path) => {
@@ -1102,19 +1277,27 @@ impl Index {
                 }
                 let Some((parent_path, name)) = path.rsplit_once('\\') else { return };
                 let Some(parent) = self.find_path(parent_path) else { return };
-                let Some((is_dir, mtime)) = platform::stat(path) else { return };
-                if platform::has_attributes(path, params.skip_attrs) {
-                    return;
-                }
                 let depth = self.entries[parent].depth.saturating_add(1);
-                if is_dir {
-                    let counter = AtomicUsize::new(0);
-                    let listing = walk(path, name.to_string(), mtime, rules, &counter, &Gate::none());
-                    self.append_listing(parent as u32, depth, &listing);
-                } else {
-                    self.push_sized(name, parent as u32, depth, mtime, platform::file_size(path).unwrap_or(0), 0);
+                match seen {
+                    Seen::Folder(listing) => self.append_listing(parent as u32, depth, &listing),
+                    Seen::File { mtime, size } => {
+                        self.push_sized(name, parent as u32, depth, mtime, size, 0);
+                    }
+                    Seen::Nothing => {}
                 }
             }
+        }
+    }
+
+    /// Applies a batch of changes to an index nobody else is reading.
+    fn apply_all(&mut self, changes: &[Change], params: &IndexParams, rules: &Rules) {
+        if self.slots.is_empty() {
+            self.build_lookup();
+        }
+        let needs = self.needs_disk(changes);
+        for (change, need) in changes.iter().zip(needs) {
+            let seen = if need { change.look(params, rules) } else { Seen::Nothing };
+            self.apply_seen(change, seen);
         }
     }
 }
@@ -1215,10 +1398,78 @@ mod tests {
     fn removed_folder_hides_everything_inside_it() {
         let mut index = sample();
         let params = IndexParams::default();
-        index.apply(&Change::Removed("C:\\Users\\me\\Documents\\Taxes 2025".into()), &params, &Rules::default());
+        index.apply_all(&[Change::Removed("C:\\Users\\me\\Documents\\Taxes 2025".into())], &params, &Rules::default());
         let hits = index.search("report", 10, &|| false);
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].name, "Quarterly Report Final.docx");
+        assert_eq!(index.find_path("C:\\Users\\me\\Documents\\Taxes 2025\\Report.pdf"), None, "nothing inside a removed folder is found");
+    }
+
+    #[test]
+    fn paths_are_found_with_and_without_the_table() {
+        let mut index = sample();
+        let report = "C:\\USERS\\me\\Documents\\Taxes 2025\\report.PDF";
+        assert_eq!(index.find_path(report), Some(3));
+        assert_eq!(index.find_path("C:\\Users\\me\\"), Some(0));
+        index.build_lookup();
+        assert_eq!(index.find_path(report), Some(3));
+        assert_eq!(index.find_path("C:\\Users\\me\\Documents\\Missing.pdf"), None);
+        assert_eq!(index.find_path("C:\\Users"), None);
+        // Entries added after the table was built are found too, past the point where it grows.
+        for i in 0..200 {
+            index.push(&format!("new {i}.txt"), 1, 2, 1, 0);
+        }
+        assert_eq!(index.find_path("C:\\Users\\me\\Documents\\new 150.txt"), Some(7 + 150));
+        let drive = index.push("D:\\", NO_PARENT, 0, 0, FLAG_DIR | FLAG_ROOT);
+        let file = index.push("plan.txt", drive, 1, 1, 0);
+        assert_eq!(index.find_path("d:\\plan.txt"), Some(file as usize), "a drive's root keeps its backslash");
+    }
+
+    #[test]
+    fn a_batch_reads_a_new_folder_once_and_a_saved_file_replaces_the_old_one() {
+        let mut index = sample();
+        index.build_lookup();
+        let batch = [
+            Change::Modified("C:\\Users\\me\\holiday.jpg".into()),
+            Change::Modified("C:\\Users\\me\\unknown.jpg".into()),
+            Change::Added("C:\\Users\\me\\New".into()),
+            Change::Added("C:\\Users\\me\\New\\Inner".into()),
+            Change::Added("C:\\Users\\me\\Documents".into()),
+            Change::Removed("C:\\Users\\me\\Documents".into()),
+            Change::Added("C:\\Users\\me\\Documents".into()),
+            Change::Added("C:\\Users\\me\\Nowhere\\x.txt".into()),
+        ];
+        assert_eq!(index.needs_disk(&batch), [true, false, true, false, false, false, true, false]);
+        // A program saving through a temporary file: the old entry goes, a new one comes, the old one is left behind.
+        for _ in 0..3 {
+            index.apply_seen(&Change::Removed("C:\\Users\\me\\holiday.jpg".into()), Seen::Nothing);
+            index.apply_seen(&Change::Added("C:\\Users\\me\\holiday.jpg".into()), Seen::File { mtime: 9, size: 5 });
+        }
+        assert_eq!(index.len(), 10);
+        let found = index.find_path("C:\\Users\\me\\holiday.jpg").unwrap();
+        assert_eq!((index.entries[found].mtime, index.entries[found].size), (9, 5));
+        assert!(index.wants_compacting(), "3 of 10 are gone");
+        let clean = index.compacted();
+        assert_eq!(clean.len(), 7);
+        assert!(!clean.wants_compacting());
+        assert_eq!(clean.search("holiday", 10, &|| false).len(), 1);
+        assert_eq!(clean.find_path("C:\\Users\\me\\Documents\\Taxes 2025\\Report.pdf").map(|i| clean.orig_name(&clean.entries[i]).to_string()), Some("Report.pdf".into()));
+    }
+
+    #[test]
+    fn a_damaged_cache_is_turned_down() {
+        let mut index = sample();
+        assert!(index.is_sound());
+        index.entries.swap(2, 3);
+        index.entries[3].parent = 1;
+        index.entries[2].parent = 1;
+        assert!(!index.is_sound(), "names out of order would trip up the scan");
+        let mut index = sample();
+        index.entries[1].lower_len = 200;
+        assert!(!index.is_sound(), "a name running past the end");
+        let mut index = sample();
+        index.entries[2].lower_off = index.entries[1].lower_off;
+        assert!(!index.is_sound(), "two names in one place");
     }
 
     #[test]
@@ -1389,6 +1640,19 @@ mod query_tests {
         assert_eq!(names("date:02.01.2026"), ["img_01.png", "report draft.docx"], "as German writes it");
         assert_eq!(names("modified:<2025-01-01"), ["img_123.png"]);
         assert_eq!(names("modified:>2026-01-01 kind:video"), ["movie.mkv"]);
+    }
+
+    #[test]
+    fn greater_and_less_than_leave_out_the_value_itself() {
+        assert_eq!(names("modified:>2026-01-02"), ["Photos", "movie.mkv"], "after the day, not during it");
+        assert_eq!(names("modified:>=2026-01-03"), ["Photos", "movie.mkv"]);
+        assert_eq!(names("modified:>2026-01"), Vec::<String>::new(), "after the month");
+        assert_eq!(names("modified:<=2024-06-01"), ["img_123.png"]);
+        assert_eq!(names("modified:<2024-06-01"), Vec::<String>::new());
+        assert_eq!(names("size:>300"), ["Report final.docx", "img_01.png", "movie.mkv", "report draft.docx"]);
+        assert_eq!(names("size:>=300"), ["Report final.docx", "img_01.png", "img_123.png", "movie.mkv", "report draft.docx"]);
+        assert_eq!(names("size:<9000"), ["img_123.png"]);
+        assert_eq!(names("size:<=9000"), ["img_123.png", "report draft.docx"]);
     }
 
     #[test]

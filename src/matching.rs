@@ -17,6 +17,11 @@ fn is_boundary(prev: u8, cur: u8) -> bool {
 
 /// Scores one lowercase query word against a lowercase name. `None` means no match.
 pub fn score_token(name: &[u8], token: &[u8]) -> Option<i32> {
+    score_with(name, token, &memchr::memmem::Finder::new(token))
+}
+
+/// The same, with the word's finder built once by the caller, for scoring many names against one word.
+pub fn score_with(name: &[u8], token: &[u8], finder: &memchr::memmem::Finder) -> Option<i32> {
     if token.is_empty() {
         return Some(0);
     }
@@ -32,7 +37,6 @@ pub fn score_token(name: &[u8], token: &[u8]) -> Option<i32> {
         return Some(PREFIX);
     }
     let mut first_contains = None;
-    let finder = memchr::memmem::Finder::new(token);
     for pos in finder.find_iter(name) {
         if pos > 0 && is_boundary(name[pos - 1], name[pos]) {
             return Some(WORD_START);
