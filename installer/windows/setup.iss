@@ -43,6 +43,9 @@ Source: "machine-install.txt"; DestDir: "{app}"; Flags: ignoreversion; Check: Is
 ; uninstall log of the install that wrote them stays with the ones that came after.
 Root: HKA; Subkey: "Software\Startline"; ValueType: string; ValueName: "M365ClientId"; ValueData: "{param:M365CLIENTID}"; Flags: uninsdeletevalue uninsdeletekeyifempty; Check: HasParam('M365CLIENTID')
 Root: HKA; Subkey: "Software\Startline"; ValueType: string; ValueName: "M365TenantId"; ValueData: "{param:M365TENANTID}"; Flags: uninsdeletevalue uninsdeletekeyifempty; Check: HasParam('M365TENANTID')
+; The whole PC's Install updates automatically switch, which an administrator sets in Settings: written by Startline,
+; not here, and gone with it.
+Root: HKLM; Subkey: "Software\Startline"; ValueType: none; ValueName: "AutomaticUpdates"; Flags: dontcreatekey uninsdeletevalue uninsdeletekeyifempty; Check: IsAdminInstallMode
 
 [Icons]
 Name: "{autoprograms}\Startline"; Filename: "{app}\startline.exe"
@@ -58,6 +61,10 @@ Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /F /TN ""Startline Updater"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\updates"
+; What a PC-wide install leaves outside its folder: the update task's own data (as SYSTEM), and the switch file older
+; versions kept in ProgramData.
+Type: filesandordirs; Name: "{sys}\config\systemprofile\AppData\Local\Startline"; Check: IsAdminInstallMode
+Type: filesandordirs; Name: "{commonappdata}\Startline"; Check: IsAdminInstallMode
 
 [Code]
 // Whether the command line gives /Name=value.

@@ -315,11 +315,12 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
 
     heading(ui, tr("What Startline may use"), pal);
     let on = menu.cfg.m365;
+    let mut off = false;
     card(ui, pal, |ui| {
         ui.add_enabled_ui(on, |ui| {
-            policy.lock(ui, &["M365Calendar"], |ui| switch_line(ui, tr("Calendar"), tr("Your calendar beside the menu and in its Today section, with Join, answers to invitations and new events. Settings > Start menu places it."), &mut menu.cfg.m365_calendar, pal));
-            policy.lock(ui, &["M365People"], |ui| switch_line(ui, tr("People in search"), tr("Colleagues in search: Enter starts a Teams chat, and buttons call or mail them."), &mut menu.cfg.m365_people, pal));
-            policy.lock(ui, &["M365Mail"], |ui| switch_line(ui, tr("Mail"), tr("Your mail in search, by subject, and your newest unread mail in the menu's Unread mail section. Enter opens it in Outlook on the web."), &mut menu.cfg.m365_mail, pal));
+            policy.lock(ui, &["M365Calendar"], |ui| switch_line(ui, tr("Calendar"), tr("Your calendar beside the menu and in its Today section, with Join, answers to invitations and new events. Settings > Start menu places it."), if on { &mut menu.cfg.m365_calendar } else { &mut off }, pal));
+            policy.lock(ui, &["M365People"], |ui| switch_line(ui, tr("People in search"), tr("Colleagues in search: Enter starts a Teams chat, and buttons call or mail them."), if on { &mut menu.cfg.m365_people } else { &mut off }, pal));
+            policy.lock(ui, &["M365Mail"], |ui| switch_line(ui, tr("Mail"), tr("Your mail in search, by subject, and your newest unread mail in the menu's Unread mail section. Enter opens it in Outlook on the web."), if on { &mut menu.cfg.m365_mail } else { &mut off }, pal));
         });
     });
 

@@ -112,7 +112,6 @@ pub const T: &[(&str, &str)] = &[
     ("Installed for this PC. The Startline Updater task installs updates within the hour, and starts Startline again for everyone using it.", "Installato per questo PC. L'attività Startline Updater installa gli aggiornamenti entro un'ora e riavvia Startline per tutti quelli che lo usano."),
     ("A single program file. Updates replace it, and Startline starts again with the new one.", "Un unico file di programma. Gli aggiornamenti lo sostituiscono, e Startline si riavvia con quello nuovo."),
     ("This copy can't update itself. New versions are on the releases page.", "Questa copia non può aggiornarsi da sola. Le nuove versioni sono nella pagina delle release."),
-    ("Looks at start and every 6 hours.", "Controlla all'avvio e ogni 6 ore."),
     ("Not checked yet.", "Non ancora controllato."),
     ("Checking for updates…", "Ricerca di aggiornamenti in corso…"),
     ("Startline is up to date.", "Startline è aggiornato."),
@@ -150,7 +149,6 @@ pub const T: &[(&str, &str)] = &[
     ("Tick what you want searched. Open a folder with its arrow to leave out what's inside.", "Seleziona cosa vuoi cercare. Apri una cartella con la sua freccia per escludere ciò che contiene."),
     ("Your home folder", "La tua cartella utente"),
     ("Add a folder…", "Aggiungi una cartella…"),
-    ("None attached right now.", "Nessuna collegata al momento."),
     ("Hidden files and folders", "File e cartelle nascosti"),
     ("Things Windows keeps out of sight.", "Ciò che Windows tiene nascosto."),
     ("System files", "File di sistema"),
@@ -394,4 +392,6 @@ pub const T: &[(&str, &str)] = &[
     ("Your organization's tenant ID or domain, such as contoso.onmicrosoft.com. Only its accounts can sign in. Empty lets any work or school account.", "L'ID tenant o il dominio della tua organizzazione, come contoso.onmicrosoft.com. Solo i suoi account possono accedere. Se vuoto, qualsiasi account aziendale o dell'istituto."),
     ("No answer in time.", "Nessuna risposta in tempo."),
     ("No API key yet: give one with the key button.", "Ancora nessuna chiave API: inseriscine una con il pulsante della chiave."),
+    ("Installing version {v}…", "Installazione della versione {v}…"),
+    ("Update failed", "Aggiornamento non riuscito"),
 ];

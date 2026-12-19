@@ -84,7 +84,16 @@
     <!-- Only when really uninstalling: an upgrade first removes the old version, and the installer running it is in this folder. -->
     <CustomAction Id="DeleteUpdates" Directory="APPLICATIONFOLDER" Execute="deferred" Impersonate="no" Return="ignore"
                   ExeCommand='"[SystemFolder]cmd.exe" /c rmdir /s /q "[APPLICATIONFOLDER]updates"' />
+    <!-- What a PC-wide install leaves outside its folder, gone with it: the whole PC's update switch Startline writes to
+         HKLM\Software\Startline (the key itself goes when nothing else is in it), the update task's own data as
+         SYSTEM, and the switch file older versions kept in ProgramData. -->
+    <CustomAction Id="DeleteMachineSwitch" Directory="APPLICATIONFOLDER" Execute="deferred" Impersonate="no" Return="ignore"
+                  ExeCommand='"[SystemFolder]reg.exe" delete "HKLM\Software\Startline" /v AutomaticUpdates /f' />
+    <CustomAction Id="DeleteMachineData" Directory="APPLICATIONFOLDER" Execute="deferred" Impersonate="no" Return="ignore"
+                  ExeCommand='"[SystemFolder]cmd.exe" /c rmdir /s /q "[SystemFolder]config\systemprofile\AppData\Local\Startline" &amp; rmdir /s /q "[CommonAppDataFolder]Startline"' />
     <InstallExecuteSequence>
+      <Custom Action="DeleteMachineSwitch" Before="RemoveFiles" Condition='ALLUSERS=1 AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />
+      <Custom Action="DeleteMachineData" Before="RemoveFiles" Condition='ALLUSERS=1 AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />
       <Custom Action="CloseStartline" Before="InstallValidate" Condition='REMOVE="ALL" OR WIX_UPGRADE_DETECTED' />
       <Custom Action="DeleteAutostart" Before="RemoveFiles" Condition='REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />
       <Custom Action="DeleteUpdates" Before="RemoveFiles" Condition='ALLUSERS=1 AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />
