@@ -327,6 +327,14 @@ fn add_app(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
             if pinned {
                 ui.painter().text(pos2(rect.right() - 66.0, rect.center().y), Align2::RIGHT_CENTER, '\u{E73E}', icon_font(12.0), pal.sub);
             }
+            if !pinned {
+                // The action looks like the button it is, as every button in Settings.
+                let width = ui.painter().layout_no_wrap(label.to_string(), semibold(13.0), color).size().x + 20.0;
+                let button = Rect::from_min_size(pos2(rect.right() - 2.0 - width, rect.center().y - 13.0), vec2(width, 26.0));
+                let fill = if response.hovered() { mix(button_fill(&pal), pal.text, 0.08) } else { button_fill(&pal) };
+                ui.painter().rect_filled(button, pal.radius, fill);
+                ui.painter().rect_stroke(button, pal.radius, Stroke::new(1.0, pal.line), StrokeKind::Inside);
+            }
             ui.painter().text(pos2(rect.right() - 12.0, rect.center().y - ink_nudge(13.0)), Align2::RIGHT_CENTER, label, semibold(13.0), color);
             if response.on_hover_text(if pinned { tr("Click to unpin") } else { tr("Click to pin") }).clicked() {
                 menu.cfg.toggle_pin(&app.name, &target);
