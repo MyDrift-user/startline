@@ -12,7 +12,6 @@
 
 use crate::actions::{ACTIONS, Do};
 use crate::config::{PRESETS, SYSTEM_THEME};
-use crate::customize::Tab;
 use crate::i18n::{self, Lang, tr_in, tx};
 use crate::scope::SKIP_PRESETS;
 use crate::setting_list::QuickId;
@@ -71,18 +70,6 @@ impl Group {
         (Group::Limits, "Limits", tx("What people can do"), "Startline"), // i18n-ignore: category ids
     ];
 
-    fn tab(self) -> Tab {
-        match self {
-            Group::Appearance => Tab::Appearance,
-            Group::StartMenu => Tab::StartMenu,
-            Group::Pins => Tab::Pins,
-            Group::SearchPlaces | Group::SearchSkip | Group::SearchResults | Group::SearchBox => Tab::Search,
-            Group::General | Group::Limits => Tab::General,
-            Group::Microsoft365 => Tab::Microsoft365,
-            Group::Ai => Tab::Ai,
-            Group::Updates => Tab::About,
-        }
-    }
 }
 
 #[derive(Clone, Debug)]
@@ -261,15 +248,14 @@ fn build(lang: Lang) -> Vec<Policy> {
         switch("M365Calendar", "/m365_calendar", Microsoft365, t(tx("Calendar")), t(tx("The person's calendar in the panel beside the menu (CalendarPanel) and in the menu's Today section, with Join, answers to invitations and new events. Asks for Calendars.ReadWrite. Off unless set."))),
         switch("M365People", "/m365_people", Microsoft365, t(tx("People in search")), t(tx("Colleagues in search, to chat with in Teams, call or mail. Asks for User.ReadBasic.All. Off unless set."))),
         switch("M365Mail", "/m365_mail", Microsoft365, t(tx("Mail")), t(tx("The person's mail in search, by subject, and their newest unread mail in the menu's Unread mail section. Asks for Mail.ReadBasic. Off unless set."))),
-        entry("M365ClientId", "/m365_client_id", Microsoft365, t(tx("App registration (client ID)")), t(tx("The application (client) ID of the organization's own app registration, used instead of the one built into Startline. Must be a GUID; anything else is ignored.")), Kind::Text("")),
-        entry("M365TenantId", "/m365_tenant", Microsoft365, t(tx("Tenant")), t(tx("The tenant ID or domain, such as contoso.onmicrosoft.com. Only accounts of this tenant can sign in. Not set, any work or school account can.")), Kind::Text("")),
+        entry("M365ClientId", "/m365_client_id", Microsoft365, t(tx("App registration (client ID)")), t(tx("The application (client) ID of the organization's own app registration, a public client with no secret, used instead of the one built into Startline. Must be a GUID; anything else is ignored. As a fixed setting people can't change it; as a default they can enter their own in Settings > Microsoft 365 > Advanced.")), Kind::Text("")),
+        entry("M365TenantId", "/m365_tenant", Microsoft365, t(tx("Tenant")), t(tx("The tenant ID or domain, such as contoso.onmicrosoft.com. Only accounts of this tenant can sign in. Not set, any work or school account can. As a fixed setting people can't change it.")), Kind::Text("")),
         // AI
         switch("AiAssistant", "/ai", Ai, t(tx("Questions for an AI")), t(tx("A search that starts with the AI keyword is a question for the AI profile in use, sent only when the person presses Enter or clicks Ask, and answered in place of the results. Disabled, the feature is gone and Startline never contacts an AI provider. Off unless set."))),
         entry("AiKeyword", "/ai_keyword", Ai, t(tx("AI keyword")), t(tx("What a search starts with to be a question for the AI, such as ? or ai:.")), Kind::Text("?")),
         switch("AiAskRow", "/ai_ask_row", Ai, t(tx("Ask row under the results")), t(tx("Every search gets a row at the end of its results that asks the AI about it, when clicked. Nothing is sent before that. Off unless set."))),
-        add_list("AiProfiles", "/ai_profiles", Ai, t(tx("AI profiles")), t(tx("One per line: Name|Provider|Model or Name|Provider|Model|Address|web. Provider is anthropic, openai, openrouter or compatible (any OpenAI-compatible endpoint, such as Ollama, LM Studio or Azure OpenAI, whose address it then needs, such as http://localhost:11434/v1). An empty Model takes the provider's quick one. web lets the provider search the web for real links and pictures. As a fixed setting they're shown to everyone and can't be removed; as a default they're the profiles people start with."))), // i18n-ignore: registry value name
+        add_list("AiProfiles", "/ai_profiles", Ai, t(tx("AI profiles")), t(tx("One per line: Name|Provider|Model, then optionally |Address, |web and |entra. Provider is anthropic, openai, openrouter or compatible (any OpenAI-compatible endpoint, such as Ollama, LM Studio or Azure OpenAI, whose address it then needs, such as http://localhost:11434/v1). An empty Model takes the provider's quick one. web lets the provider search the web for real links. entra signs in to the organization's own https endpoint or gateway (Azure OpenAI, API Management or any that takes a Microsoft Entra token) with the person's Microsoft 365 account, for Azure AI services; entra:<scope> asks for another scope, such as entra:api://contoso-ai/.default. Without entra each person gives their own key. As a fixed setting they're shown to everyone and can't be removed; as a default they're the profiles people start with."))), // i18n-ignore: registry value name
         entry("AiDefaultProfile", "/ai_default", Ai, t(tx("AI profile in use")), t(tx("The name of the profile questions go to. Not set or not found, the first one.")), Kind::Text("")),
-        entry("AiApiKey", "/ai_org_key", Ai, t(tx("API key for the organization's profiles")), t(tx("Used by the profiles of the AiProfiles policy that have no key of their own. Anyone who can read the policy's place in the Registry can read it: prefer a key with a spending limit, or a gateway of the organization's own.")), Kind::Text("")),
         switch("AiOwnProfiles", "", Ai, t(tx("People's own AI profiles")), t(tx("Disabled, only the profiles of the AiProfiles policy can be used, and people can't add their own: the organization fixes the providers, addresses and models."))),
         switch("AiWebSearch", "", Ai, t(tx("Web search by the AI")), t(tx("Disabled, no profile lets its provider search the web; answers only have links and pictures the model knows."))),
         // Updates

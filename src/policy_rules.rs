@@ -461,10 +461,6 @@ impl Policies {
         self.fixed.autostart.or(self.defaults.autostart)
     }
 
-    pub fn on_page(&self, tab: Tab) -> bool {
-        all().iter().any(|p| p.group.tab() == tab && self.fixed.set.contains(&p.key))
-    }
-
     pub fn pins_locked(&self) -> bool {
         self.is_set(PINS)
     }
@@ -474,19 +470,18 @@ impl Policies {
         self.fixed.set.contains(PINS) || self.defaults.set.contains(PINS)
     }
 
-    /// Dims and switches off what's inside when any of these policies is in force, and says so.
+    /// Dims and switches off what's inside when any of these policies is in force, with a lock beside it that says so in
+    /// its tooltip. The lock sits in the card's margin, so nothing moves.
     pub fn lock<R>(&self, ui: &mut Ui, keys: &[&str], add: impl FnOnce(&mut Ui) -> R) -> R {
         let free = !keys.iter().any(|key| self.is_set(key));
         let inner = ui.add_enabled_ui(free, add);
         if !free {
             let quiet = ui.visuals().weak_text_color();
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 4.0;
-                ui.label(egui::RichText::new('\u{E72E}'.to_string()).font(crate::widgets::icon_font(11.0)).color(quiet));
-                ui.label(egui::RichText::new(tr("Managed by your organization")).size(11.5).color(quiet));
-            })
-            .response
-            .on_hover_text(tr("An administrator set this with a policy, so it can't be changed here."));
+            let rect = inner.response.rect;
+            let spot = egui::Rect::from_center_size(egui::pos2(rect.left() - 7.0, rect.top() + 17.0), egui::vec2(12.0, 16.0));
+            ui.painter().text(spot.center(), egui::Align2::CENTER_CENTER, '\u{E72E}', crate::widgets::icon_font(10.0), quiet);
+            ui.interact(spot, ui.scope_id().with(("managed", keys)), egui::Sense::hover()).on_hover_text(tr("Managed by your organization"));
+            inner.response.on_hover_text(tr("Managed by your organization"));
         }
         inner.inner
     }

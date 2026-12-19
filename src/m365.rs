@@ -24,12 +24,15 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// The app registration built into this copy, from STARTLINE_M365_CLIENT_ID when it was built (package.ps1
-/// -M365ClientId, or the release workflow's repository variable). A public client with no secret: its ID isn't one,
-/// but it's never written into the source either.
+/// Startline's own app registration in Microsoft Entra: multi-tenant, a public client with no secret (a client ID
+/// isn't one). Empty until it's registered; see "Microsoft 365 app registration" in the README for its settings.
+const STARTLINE_CLIENT_ID: &str = "";
+
+/// The app registration built into this copy: STARTLINE_M365_CLIENT_ID when it was built (package.ps1 -M365ClientId,
+/// or the release workflow's repository variable), else Startline's own.
 pub const BUILT_IN_CLIENT_ID: &str = match option_env!("STARTLINE_M365_CLIENT_ID") {
     Some(id) => id,
-    None => "",
+    None => STARTLINE_CLIENT_ID,
 };
 
 /// The tenant built into this copy, from STARTLINE_M365_TENANT_ID when it was built.
@@ -38,20 +41,32 @@ pub const BUILT_IN_TENANT_ID: &str = match option_env!("STARTLINE_M365_TENANT_ID
     None => "",
 };
 
+/// Where accounts sign in when no tenant is set: any work or school account, never a personal one.
+pub const ANY_TENANT: &str = "organizations";
+
 /// Where the app registration or tenant in use was set.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Source {
-    /// Group Policy, fixed or as a default.
-    Organization,
+    /// Settings: the person's own, or Group Policy's (fixed, or a default they haven't changed).
+    Settings,
     /// The MSI's M365CLIENTID or setup.exe's /M365CLIENTID=, in Startline's own registry key.
     Installer,
     /// Built into the program.
     BuiltIn,
 }
 
-/// The first usable value: Group Policy's, then the installer's, then the built-in one.
-pub fn pick(policy: &str, installer: &str, built_in: &str, usable: fn(&str) -> bool) -> Option<(String, Source)> {
-    [(policy, Source::Organization), (installer, Source::Installer), (built_in, Source::BuiltIn)].into_iter().find(|(value, _)| usable(value)).map(|(value, source)| (value.trim().to_string(), source))
+/// The first usable value: the settings' (the person's or Group Policy's), then the installer's, then the built-in one.
+pub fn pick(settings: &str, installer: &str, built_in: &str, usable: fn(&str) -> bool) -> Option<(String, Source)> {
+    [(settings, Source::Settings), (installer, Source::Installer), (built_in, Source::BuiltIn)].into_iter().find(|(value, _)| usable(value)).map(|(value, source)| (value.trim().to_string(), source))
+}
+
+/// What's used when the settings don't say: the installer's, then the built-in one.
+pub fn fallback_client_id() -> Option<String> {
+    pick("", &installed().client_id, BUILT_IN_CLIENT_ID, is_guid).map(|(id, _)| id)
+}
+
+pub fn fallback_tenant() -> String {
+    pick("", &installed().tenant, BUILT_IN_TENANT_ID, is_tenant).map_or_else(|| ANY_TENANT.into(), |(tenant, _)| tenant)
 }
 
 /// What the installer wrote into Startline's own key: HKLM\Software\Startline for a for-this-PC install,
@@ -71,7 +86,7 @@ pub fn installed() -> &'static Installed {
     })
 }
 
-/// The app registration in use and where it was set: Group Policy, then the installer, then the build.
+/// The app registration in use and where it was set: the settings, then the installer, then the build.
 pub fn client_source(cfg: &Config) -> Option<(String, Source)> {
     pick(&cfg.m365_client_id, &installed().client_id, BUILT_IN_CLIENT_ID, is_guid)
 }
@@ -100,9 +115,13 @@ pub fn client_id(cfg: &Config) -> Option<String> {
     client_source(cfg).map(|(id, _)| id)
 }
 
-/// Where accounts sign in: the tenant set somewhere, else any work or school account.
+/// Where accounts sign in: the tenant set somewhere, else any work or school account. "common" as an older copy
+/// wrote it means the same.
 pub fn tenant(cfg: &Config) -> String {
-    tenant_source(cfg).map_or_else(|| "common".into(), |(tenant, _)| tenant)
+    match tenant_source(cfg) {
+        Some((tenant, _)) if !tenant.eq_ignore_ascii_case("common") => tenant,
+        _ => ANY_TENANT.into(),
+    }
 }
 
 /// Whether this copy can sign in at all: it needs an app registration.
@@ -162,12 +181,50 @@ pub fn panel_shown(cfg: &Config) -> bool {
 /// Whether a sign-in error means the organization has to approve Startline first.
 pub fn needs_admin_consent(text: &str) -> bool {
     let lower = text.to_ascii_lowercase();
-    ["aadsts65001", "aadsts90094", "aadsts90095", "aadsts900941", "consent_required", "admin approval", "admin_consent", "adminconsent"].iter().any(|sign| lower.contains(sign)) // i18n-ignore: error codes
+    // Not AADSTS65001 or consent_required: those only say nobody agreed yet, which the person may do themselves when
+    // they sign in again; it's the interactive sign-in that tells whether an administrator has to.
+    ["aadsts90094", "aadsts90095", "aadsts900941", "aadsts90099", "admin approval", "admin_consent", "adminconsent"].iter().any(|sign| lower.contains(sign)) // i18n-ignore: error codes
+}
+
+/// Whether a sign-in error means the organization's Conditional Access or assignment rules stop this person, device or
+/// place from using Startline: something to fix with IT, not by signing in again.
+pub fn blocked_by_rules(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    // 53000-53004: device not compliant or not joined, app or place not allowed, setup needed; 530002/530003: the same
+    // from the broker; 50105: not assigned to the app; 50097: device authentication needed; 50131: blocked by policy.
+    ["aadsts53000", "aadsts53001", "aadsts53002", "aadsts53003", "aadsts53004", "aadsts530002", "aadsts530003", "aadsts50105", "aadsts50097", "aadsts50131"].iter().any(|sign| lower.contains(sign)) // i18n-ignore: error codes
+}
+
+/// Whether a sign-in error only needs the person again: multifactor authentication, a password change, a new
+/// permission, an expired session.
+pub fn needs_person(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    ["interaction_required", "invalid_grant", "consent_required", "aadsts65001", "aadsts50076", "aadsts50079", "aadsts50074", "aadsts50173", "aadsts700082", "aadsts70043", "insufficient_claims"].iter().any(|sign| lower.contains(sign)) // i18n-ignore: error codes
 }
 
 /// The address an administrator opens to approve Startline for their organization.
 pub fn admin_consent_link(cfg: &Config) -> Option<String> {
-    Some(format!("https://login.microsoftonline.com/{}/adminconsent?client_id={}", tenant(cfg), client_id(cfg)?))
+    Some(format!("{}/{}/adminconsent?client_id={}", login_base(), tenant(cfg), client_id(cfg)?))
+}
+
+/// Microsoft's sign-in; in tests, a stand-in on this PC.
+pub fn login_base() -> String {
+    #[cfg(test)]
+    if let Some(mock) = mock_base() {
+        return format!("{mock}/login");
+    }
+    "https://login.microsoftonline.com".into()
+}
+
+// Where the sign-in and Graph stand-ins of a test answer, for the test's own thread only.
+#[cfg(test)]
+thread_local! {
+    pub static MOCK: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+pub fn mock_base() -> Option<String> {
+    MOCK.with(|m| m.borrow().clone())
 }
 
 /// Whether the Teams app is there to take msteams: links.
@@ -217,9 +274,10 @@ impl Store {
         self.dir.join("m365-calendar.bin")
     }
 
+    /// Kept with DPAPI rather than in Credential Manager: a refresh token can be longer than Credential Manager keeps.
     pub fn save_refresh(&self, token: &str) {
         if let Some(sealed) = auth::protect(token.as_bytes()) {
-            let _ = std::fs::write(self.refresh_file(), sealed);
+            crate::config::write_atomic(&self.refresh_file(), &sealed);
         }
     }
 
@@ -246,33 +304,58 @@ struct SignInTokens {
     scopes: Arc<Mutex<Vec<&'static str>>>,
     store: Store,
     cached: Mutex<Option<(String, Instant)>>,
+    /// Tokens for other resources, by their scopes.
+    others: Mutex<std::collections::HashMap<String, (String, Instant)>>,
 }
 
-impl Tokens for SignInTokens {
-    fn token(&self) -> Result<String, GraphError> {
-        let mut cached = self.cached.lock().unwrap();
-        if let Some((token, until)) = cached.as_ref() {
-            if Instant::now() + Duration::from_secs(60) < *until {
-                return Ok(token.clone());
-            }
-        }
-        let scopes = self.scopes.lock().unwrap().clone();
+impl SignInTokens {
+    /// A new token for these scopes, without asking the person: from the refresh token, else from the broker.
+    fn fetch(&self, scopes: &[&str]) -> Result<(String, Instant), GraphError> {
+        crate::log::verbose(&format!("a new token for {}", scopes.join(" "))); // i18n-ignore: a log line
         let (token, lasts) = match self.store.load_refresh() {
             Some(refresh) => {
-                let granted = auth::refresh(&self.tenant, &self.client_id, &scopes, &refresh)?;
+                let granted = auth::refresh(&self.tenant, &self.client_id, scopes, &refresh)?;
                 if !granted.refresh.is_empty() {
                     self.store.save_refresh(&granted.refresh);
                 }
                 (granted.access, granted.lasts)
             }
-            None => (auth::broker_token(&self.tenant, &self.client_id, &scopes, &self.account_id)?, 3000),
+            None => (auth::broker_token(&self.tenant, &self.client_id, scopes, &self.account_id)?, 3000),
         };
-        *cached = Some((token.clone(), Instant::now() + Duration::from_secs(lasts)));
-        Ok(token)
+        Ok((token, Instant::now() + Duration::from_secs(lasts)))
+    }
+}
+
+fn fresh(slot: Option<&(String, Instant)>) -> Option<String> {
+    slot.filter(|(_, until)| Instant::now() + Duration::from_secs(60) < *until).map(|(token, _)| token.clone())
+}
+
+impl Tokens for SignInTokens {
+    fn token(&self) -> Result<String, GraphError> {
+        let mut cached = self.cached.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(token) = fresh(cached.as_ref()) {
+            return Ok(token);
+        }
+        let scopes = self.scopes.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let got = self.fetch(&scopes)?;
+        *cached = Some(got.clone());
+        Ok(got.0)
     }
 
     fn forget(&self) {
-        *self.cached.lock().unwrap() = None;
+        *self.cached.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        self.others.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+
+    fn token_for(&self, scopes: &[&str]) -> Result<String, GraphError> {
+        let key = scopes.join(" ");
+        let mut others = self.others.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(token) = fresh(others.get(&key)) {
+            return Ok(token);
+        }
+        let got = self.fetch(scopes)?;
+        others.insert(key, got.clone());
+        Ok(got.0)
     }
 }
 
@@ -297,7 +380,7 @@ impl Session {
         let (client_id, tenant) = (client_id(cfg)?, tenant(cfg));
         let scopes = Arc::new(Mutex::new(scopes(cfg)));
         let broker = store.load_refresh().is_none();
-        let tokens: Arc<dyn Tokens> = Arc::new(SignInTokens { client_id: client_id.clone(), tenant: tenant.clone(), account_id: cfg.m365_account_id.clone(), scopes: scopes.clone(), store: store.clone(), cached: Mutex::new(None) });
+        let tokens: Arc<dyn Tokens> = Arc::new(SignInTokens { client_id: client_id.clone(), tenant: tenant.clone(), account_id: cfg.m365_account_id.clone(), scopes: scopes.clone(), store: store.clone(), cached: Mutex::new(None), others: Mutex::default() });
         let graph: Arc<dyn Graph> = Arc::new(HttpGraph { tokens: tokens.clone() });
         Some(Session { client_id, tenant, account_id: cfg.m365_account_id.clone(), graph, store, scopes, tokens, me: Mutex::new(None), broker })
     }
@@ -316,7 +399,7 @@ impl Session {
     /// The features switched on changed: tokens from now on carry what they need.
     pub fn set_scopes(&self, cfg: &Config) {
         let wanted = scopes(cfg);
-        let mut scopes = self.scopes.lock().unwrap();
+        let mut scopes = self.scopes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if *scopes != wanted {
             *scopes = wanted;
             self.tokens.forget();
@@ -324,16 +407,21 @@ impl Session {
     }
 
     pub fn scopes(&self) -> Vec<&'static str> {
-        self.scopes.lock().unwrap().clone()
+        self.scopes.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+    }
+
+    /// A token for another resource the organization runs, such as its AI gateway, from this sign-in.
+    pub fn token_for(&self, scopes: &[&str]) -> Result<String, GraphError> {
+        self.tokens.token_for(scopes)
     }
 
     /// Who's signed in, asked of Graph once.
     pub fn who(&self) -> Result<Me, GraphError> {
-        if let Some(me) = self.me.lock().unwrap().clone() {
+        if let Some(me) = self.me.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone() {
             return Ok(me);
         }
         let me = graph::parse_me(&self.graph.get(graph::ME_PATH, &[])?).ok_or(GraphError::SignInNeeded)?;
-        *self.me.lock().unwrap() = Some(me.clone());
+        *self.me.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(me.clone());
         Ok(me)
     }
 
@@ -341,7 +429,7 @@ impl Session {
     /// tokens Windows's account broker holds for Startline.
     pub fn sign_out(&self, cfg: &mut Config) {
         self.tokens.forget();
-        *self.me.lock().unwrap() = None;
+        *self.me.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = None;
         self.store.clear();
         if self.broker && !self.account_id.is_empty() {
             auth::broker_forget(&self.tenant, &self.client_id, &self.account_id);
@@ -358,7 +446,7 @@ pub fn forget_everything(cfg: &mut Config, store: &Store) {
 
 /// Signs in: through Windows's account broker over the window `hwnd`, else through the browser. The account's id.
 pub fn sign_in(hwnd: isize, cfg: &Config, store: &Store) -> Result<String, SignInError> {
-    let client = client_id(cfg).ok_or_else(|| SignInError::Failed(crate::i18n::tr("Not available in this build").into()))?;
+    let client = client_id(cfg).ok_or_else(|| SignInError::Failed(crate::i18n::tr("No app registration").into()))?;
     let (tenant, scopes) = (tenant(cfg), scopes(cfg));
     match auth::broker_sign_in(hwnd, &tenant, &client, &scopes) {
         Ok((_, account)) if !account.is_empty() => {
@@ -366,13 +454,15 @@ pub fn sign_in(hwnd: isize, cfg: &Config, store: &Store) -> Result<String, SignI
             store.clear();
             return Ok(account);
         }
-        Err(SignInError::Cancelled) => return Err(SignInError::Cancelled),
-        Err(SignInError::AdminConsent) => return Err(SignInError::AdminConsent),
-        _ => {}
+        // Answers about the person or the organization: the browser would only say the same.
+        Err(error @ (SignInError::Cancelled | SignInError::AdminConsent | SignInError::Blocked(_))) => return Err(error),
+        // No broker, or one that can't use this registration (no broker redirect address registered for it).
+        Err(error) => crate::log::info(&format!("the account broker didn't sign in ({}), trying the browser", match error { SignInError::NoBroker => "not available", _ => "failed" })), // i18n-ignore: a log line
+        Ok(_) => {}
     }
     let granted = auth::browser_sign_in(&tenant, &client, &scopes)?;
     let bearer = format!("Bearer {}", granted.access);
-    let (status, body) = graph::http("GET", &format!("{}{}", graph::GRAPH, graph::ME_PATH), &[("Authorization", bearer.as_str())], None).map_err(SignInError::Failed)?; // i18n-ignore: an HTTP header
+    let (status, body) = graph::http("GET", &format!("{}{}", graph::graph_base(), graph::ME_PATH), &[("Authorization", bearer.as_str())], None).map_err(SignInError::Failed)?; // i18n-ignore: an HTTP header
     let me = graph::parse_me(&body).filter(|_| (200..300).contains(&status)).ok_or_else(|| SignInError::Failed(crate::i18n::tr("Microsoft didn't say who signed in.").into()))?;
     store.save_refresh(&granted.refresh);
     Ok(me.id)

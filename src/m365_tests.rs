@@ -344,11 +344,14 @@ fn everything_is_off_until_turned_on_and_unavailable_without_an_app_registration
 
 #[test]
 fn a_tenant_that_blocks_consent_asks_for_an_administrator() {
-    let token_error = r#"{"error":"invalid_grant","error_description":"AADSTS65001: The user or administrator has not consented to use the application with ID '11111111-2222-3333-4444-555555555555' named 'Startline'. Send an interactive authorization request for this user and resource.","error_codes":[65001]}"#;
+    let token_error = r#"{"error":"invalid_grant","error_description":"AADSTS90094: The grant requires admin permission.","error_codes":[90094]}"#;
     assert_eq!(auth::parse_granted(400, token_error), Err(SignInError::AdminConsent));
     assert_eq!(graph::error_of(400, token_error), GraphError::AdminConsent);
     assert!(needs_admin_consent("AADSTS90094: The grant requires admin permission."));
-    assert!(needs_admin_consent("consent_required"));
+    // Nobody agreed yet: the person may do that themselves when they sign in again.
+    let not_yet = r#"{"error":"invalid_grant","error_description":"AADSTS65001: The user or administrator has not consented to use the application with ID '11111111-2222-3333-4444-555555555555' named 'Startline'. Send an interactive authorization request for this user and resource.","error_codes":[65001]}"#;
+    assert_eq!(graph::error_of(400, not_yet), GraphError::SignInNeeded);
+    assert!(!needs_admin_consent("consent_required") && needs_person("consent_required"));
     assert!(!needs_admin_consent("AADSTS50126: Error validating credentials due to invalid username or password."));
     let denied = r#"{"error":{"code":"Authorization_RequestDenied","message":"Insufficient privileges to complete the operation."}}"#;
     assert_eq!(graph::error_of(403, denied), GraphError::Refused(403, "Insufficient privileges to complete the operation.".into()));
@@ -358,7 +361,7 @@ fn a_tenant_that_blocks_consent_asks_for_an_administrator() {
     let cfg = signed_in_cfg();
     let session = Session::with(&cfg, temp_store("consent"), Arc::new(recorded), Arc::new(CountedTokens::default()));
     assert_eq!(session.who(), Err(GraphError::AdminConsent));
-    assert_eq!(admin_consent_link(&cfg).unwrap(), "https://login.microsoftonline.com/common/adminconsent?client_id=11111111-2222-3333-4444-555555555555");
+    assert_eq!(admin_consent_link(&cfg).unwrap(), "https://login.microsoftonline.com/organizations/adminconsent?client_id=11111111-2222-3333-4444-555555555555");
     let granted = auth::parse_granted(200, r#"{"token_type":"Bearer","scope":"User.Read","expires_in":3599,"access_token":"eyJ0","refresh_token":"0.AR"}"#).unwrap();
     assert_eq!((granted.access.as_str(), granted.refresh.as_str(), granted.lasts), ("eyJ0", "0.AR", 3599));
 }
@@ -398,12 +401,12 @@ fn policies(values: serde_json::Value) -> Policies {
 }
 
 #[test]
-fn group_policy_beats_the_installer_which_beats_the_build() {
+fn settings_beat_the_installer_which_beats_the_build() {
     const POLICY: &str = "aaaaaaaa-0000-0000-0000-000000000001";
     const INSTALLER: &str = "bbbbbbbb-0000-0000-0000-000000000002";
     const BUILT: &str = "cccccccc-0000-0000-0000-000000000003";
     let id = |policy, installer, built| pick(policy, installer, built, is_guid);
-    assert_eq!(id(POLICY, INSTALLER, BUILT), Some((POLICY.to_string(), Source::Organization)));
+    assert_eq!(id(POLICY, INSTALLER, BUILT), Some((POLICY.to_string(), Source::Settings)));
     assert_eq!(id("", INSTALLER, BUILT), Some((INSTALLER.to_string(), Source::Installer)));
     assert_eq!(id("", "", BUILT), Some((BUILT.to_string(), Source::BuiltIn)));
     assert_eq!(id("", "", ""), None, "none of the three: not available");
@@ -418,18 +421,29 @@ fn group_policy_beats_the_installer_which_beats_the_build() {
     assert_eq!(tenant("", "", "contoso.onmicrosoft.com"), Some(("contoso.onmicrosoft.com".to_string(), Source::BuiltIn)));
     assert_eq!(tenant("", "", ""), None);
 
-    // A policy, fixed or as a default, is the organization's, and wins over whatever the installer or build set.
+    // A policy, fixed or as a default, is in the settings, and wins over whatever the installer or build set.
     for raws in [(json!({ "M365ClientId": POLICY }), json!({})), (json!({}), json!({ "M365ClientId": POLICY }))] {
         let mut cfg = Config::default();
         Policies::from_raws(&tests_raw(raws.0), &tests_raw(raws.1)).enforce(&mut cfg);
-        assert_eq!(client_source(&cfg), Some((POLICY.to_string(), Source::Organization)));
+        assert_eq!(client_source(&cfg), Some((POLICY.to_string(), Source::Settings)));
     }
-    // Without one, it's whatever the installer or the build gave, never something saved in the settings file.
-    let mut saved = Config::parse(br#"{"m365_client_id": "dddddddd-0000-0000-0000-000000000004", "m365_tenant": "evil.example"}"#).unwrap();
-    saved.repair();
-    assert!(saved.m365_client_id.is_empty() && saved.m365_tenant.is_empty());
-    assert_ne!(client_source(&saved).map(|(_, s)| s), Some(Source::Organization));
-    assert_eq!(super::page::source_label(Source::Installer), "Set by the installer");
+    // The person's own is used, and kept.
+    const OWN: &str = "dddddddd-0000-0000-0000-000000000004";
+    let mut own = Config { m365_client_id: OWN.into(), ..Config::default() };
+    own.repair();
+    assert_eq!(client_source(&own), Some((OWN.to_string(), Source::Settings)));
+    // A fixed policy beats it and locks it; a default doesn't once the person chose their own.
+    let mut cfg = own.clone();
+    let fixed = policies(json!({ "M365ClientId": POLICY }));
+    fixed.enforce(&mut cfg);
+    assert_eq!(client_id(&cfg).as_deref(), Some(POLICY));
+    assert!(fixed.is_set("M365ClientId"));
+    assert_eq!(fixed.without_forced(&cfg, &own).m365_client_id, OWN, "the person's own comes back when the policy goes");
+    let defaults = Policies::from_raws(&tests_raw(json!({})), &tests_raw(json!({ "M365ClientId": POLICY })));
+    let mut chose = Config { chosen: vec!["/m365_client_id".into()], ..own.clone() };
+    defaults.enforce(&mut chose);
+    assert_eq!(client_id(&chose).as_deref(), Some(OWN));
+    assert!(!defaults.is_set("M365ClientId"), "a default doesn't lock it");
 }
 
 #[test]
@@ -445,7 +459,9 @@ fn an_organization_sets_its_own_app_registration_and_tenant() {
     let mut cfg = signed_in_cfg();
     policies(json!({ "M365ClientId": "not a guid", "M365TenantId": "https://evil.example/x" })).enforce(&mut cfg);
     assert_eq!(client_id(&cfg).as_deref(), Some("11111111-2222-3333-4444-555555555555"));
-    assert_eq!(tenant(&cfg), "common");
+    assert_eq!(tenant(&cfg), "organizations", "any work or school account, never a personal one");
+    cfg.m365_tenant = "common".into();
+    assert_eq!(tenant(&cfg), "organizations", "as an older copy wrote it");
     assert!(is_guid("AAAAAAAA-bbbb-1111-2222-333333333333") && !is_guid("aaaa-bbbb"));
     assert!(is_tenant("f00dcafe-0000-0000-0000-000000000000") && !is_tenant("two words"));
 }
@@ -479,4 +495,167 @@ fn secrets_and_the_sign_in_address_are_encoded_properly() {
     assert!(back.contains(&("code".into(), "0.AR/x".into())) && back.contains(&("state".into(), "s1".into())));
     let refused = auth::parse_redirect("GET /?error=consent_required&error_description=AADSTS65001%3A+needs+admin HTTP/1.1");
     assert!(refused.contains(&("error_description".into(), "AADSTS65001: needs admin".into())));
+}
+
+#[test]
+fn conditional_access_is_a_state_to_act_on_not_a_sign_in_again() {
+    let blocked = r#"{"error":"invalid_grant","error_description":"AADSTS53003: Access has been blocked by Conditional Access policies. The access policy does not allow token issuance.","error_codes":[53003]}"#;
+    assert!(matches!(auth::parse_granted(400, blocked), Err(SignInError::Blocked(reason)) if reason.contains("53003")));
+    assert!(matches!(graph::error_of(400, blocked), GraphError::Blocked(_)));
+    let mfa = r#"{"error":"invalid_grant","error_description":"AADSTS50076: Due to a configuration change made by your administrator, you must use multi-factor authentication.","error_codes":[50076]}"#;
+    assert_eq!(graph::error_of(400, mfa), GraphError::SignInNeeded, "multifactor authentication only needs the person again");
+    assert!(blocked_by_rules("AADSTS53000: Device is not in required device state") && blocked_by_rules("aadsts50105: not assigned"));
+    assert!(!blocked_by_rules("AADSTS50126: invalid username or password"));
+
+    // What the page shows for each, a problem winning over being signed in.
+    use super::page::{Problem, State, state};
+    let me = Me { id: "u".into(), name: "Megan".into(), mail: "m@x".into() };
+    assert_eq!(state(false, false, false, None, None), State::NoRegistration);
+    assert_eq!(state(true, false, false, None, None), State::SignedOut);
+    assert_eq!(state(true, false, true, Some(&Problem::AdminConsent), None), State::SigningIn);
+    assert_eq!(state(true, true, false, None, Some(&Ok(me.clone()))), State::SignedIn(Some(me.clone())));
+    assert_eq!(state(true, true, false, None, Some(&Err(GraphError::SignInNeeded))), State::SignInNeeded);
+    assert_eq!(state(true, true, false, Some(&Problem::Blocked("53003".into())), Some(&Ok(me))), State::Blocked("53003".into()));
+    assert_eq!(state(true, true, false, None, Some(&Err(GraphError::Blocked("x".into())))), State::Blocked("x".into()));
+    assert_eq!(state(true, false, false, Some(&Problem::Message("boom".into())), None), State::Failed("boom".into()));
+
+    // Links from Graph and calendar files open only as pages, messages, calls or Teams.
+    for good in ["https://teams.microsoft.com/l/meetup-join/x", "msteams:/l/meetup-join/x", "mailto:a@b.c", "tel:+41441234567"] {
+        assert!(crate::search::safe_link(good), "{good}");
+    }
+    for bad in ["file:///C:/Windows/System32/calc.exe", "C:\\Windows\\notepad.exe", "ms-msdt:/id x", "search-ms:query=x", "javascript:alert(1)"] {
+        assert!(!crate::search::safe_link(bad), "{bad}");
+    }
+}
+
+/// A stand-in for Microsoft's sign-in and Graph on this PC: it checks PKCE, hands out numbered tokens, refuses a
+/// refresh token named "blocked" as Conditional Access would, and answers /me only to its newest access token.
+struct MockMicrosoft {
+    base: String,
+    challenge: Arc<Mutex<String>>,
+    asked: Arc<Mutex<Vec<String>>>,
+}
+
+impl MockMicrosoft {
+    fn start() -> MockMicrosoft {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let (challenge, asked): (Arc<Mutex<String>>, Arc<Mutex<Vec<String>>>) = Default::default();
+        let (seen, log) = (challenge.clone(), asked.clone());
+        std::thread::spawn(move || {
+            use std::io::{BufRead, BufReader, Read, Write};
+            let mut issued = 0;
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut line = String::new();
+                if reader.read_line(&mut line).is_err() {
+                    continue;
+                }
+                let (mut length, mut bearer) = (0, String::new());
+                loop {
+                    let mut header = String::new();
+                    if reader.read_line(&mut header).unwrap_or(0) == 0 || header.trim().is_empty() {
+                        break;
+                    }
+                    let lower = header.to_ascii_lowercase();
+                    if let Some(n) = lower.strip_prefix("content-length:") {
+                        length = n.trim().parse().unwrap_or(0);
+                    }
+                    if let Some(token) = lower.trim().strip_prefix("authorization: bearer ") {
+                        bearer = token.to_string();
+                    }
+                }
+                let mut body = vec![0; length];
+                let _ = reader.read_exact(&mut body);
+                let body = String::from_utf8_lossy(&body).to_string();
+                let form = auth::parse_redirect(&format!("POST /?{body} HTTP/1.1"));
+                let get = |key: &str| form.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()).unwrap_or_default();
+                log.lock().unwrap().push(format!("{} {}", line.split_whitespace().nth(1).unwrap_or(""), get("scope")));
+                let (status, answer) = if line.contains("/oauth2/v2.0/token") {
+                    let refused = |code: u32, text: &str| (400, format!(r#"{{"error":"invalid_grant","error_description":"AADSTS{code}: {text}"}}"#));
+                    match get("grant_type").as_str() {
+                        "authorization_code" if auth::pkce_challenge(&get("code_verifier")) != *seen.lock().unwrap() => refused(50148, "The code_verifier does not match the code_challenge."),
+                        "refresh_token" if get("refresh_token") == "blocked" => refused(53003, "Access has been blocked by Conditional Access policies."),
+                        "authorization_code" | "refresh_token" => {
+                            issued += 1;
+                            let resource = if get("scope").contains("api://") { "-gateway" } else { "" };
+                            (200, format!(r#"{{"token_type":"Bearer","expires_in":3599,"access_token":"access-{issued}{resource}","refresh_token":"refresh-{issued}"}}"#))
+                        }
+                        _ => refused(70003, "unsupported grant"),
+                    }
+                } else if line.contains("/graph/v1.0/me") {
+                    if bearer == format!("access-{issued}") { (200, r#"{"id":"u-1","displayName":"Megan Bowen","mail":"MeganB@contoso.com"}"#.to_string()) } else { (401, r#"{"error":{"code":"InvalidAuthenticationToken","message":"Access token has expired."}}"#.to_string()) }
+                } else {
+                    (404, String::new())
+                };
+                let _ = write!(stream, "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{answer}", answer.len());
+            }
+        });
+        MockMicrosoft { base, challenge, asked }
+    }
+
+    /// The browser: reads the sign-in address, remembers its challenge, and comes back to the loopback address with a
+    /// code, and with `state` or the one it was given.
+    fn browser(&self, state: Option<&'static str>) -> impl Fn(&str) -> bool + use<> {
+        let challenge = self.challenge.clone();
+        move |address: &str| {
+            let asked = auth::parse_redirect(&format!("GET {address} HTTP/1.1"));
+            let get = |key: &str| asked.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()).unwrap_or_default();
+            *challenge.lock().unwrap() = get("code_challenge");
+            assert_eq!(get("code_challenge_method"), "S256");
+            assert!(get("scope").contains("offline_access") && get("scope").contains("User.Read"));
+            let back = get("redirect_uri").replace("http://localhost:", "127.0.0.1:");
+            let state = state.map_or_else(|| get("state"), str::to_string);
+            std::thread::spawn(move || {
+                use std::io::{Read, Write};
+                // A spare connection first, as browsers open, then the answer.
+                drop(std::net::TcpStream::connect(&back).unwrap());
+                let mut stream = std::net::TcpStream::connect(&back).unwrap();
+                write!(stream, "GET /?code=the-code&state={state} HTTP/1.1\r\nHost: localhost\r\n\r\n").unwrap();
+                let mut page = String::new();
+                let _ = stream.read_to_string(&mut page);
+            });
+            true
+        }
+    }
+}
+
+#[test]
+fn signing_in_refreshing_and_signing_out_against_a_stand_in_for_microsoft() {
+    crate::platform::com_init();
+    let mock = MockMicrosoft::start();
+    MOCK.with(|m| *m.borrow_mut() = Some(mock.base.clone()));
+    const CLIENT: &str = "11111111-2222-3333-4444-555555555555";
+
+    // The browser sign-in: PKCE checked by the stand-in, the state checked by Startline.
+    let granted = auth::browser_sign_in_with("organizations", CLIENT, &["User.Read"], &mock.browser(None)).unwrap();
+    assert_eq!((granted.access.as_str(), granted.refresh.as_str()), ("access-1", "refresh-1"));
+    let changed = auth::browser_sign_in_with("organizations", CLIENT, &["User.Read"], &mock.browser(Some("forged")));
+    assert!(matches!(changed, Err(SignInError::Failed(_))), "an answer with another state is ignored");
+
+    // The refresh token, kept encrypted, gives Graph's tokens; a refused one is asked for again once.
+    let store = temp_store("mock");
+    store.save_refresh(&granted.refresh);
+    let cfg = signed_in_cfg();
+    let session = Session::open(&cfg, store.clone()).unwrap();
+    assert_eq!(session.who().unwrap().name, "Megan Bowen");
+    assert_eq!(store.load_refresh().as_deref(), Some("refresh-2"), "the new refresh token replaces the old one");
+
+    // Another resource from the same sign-in, such as an organization's AI gateway.
+    assert_eq!(session.token_for(&["api://contoso-ai/.default"]).unwrap(), "access-3-gateway");
+    assert!(mock.asked.lock().unwrap().iter().any(|a| a.contains("/token") && a.contains("api://contoso-ai/.default offline_access")));
+    assert_eq!(session.token_for(&["api://contoso-ai/.default"]).unwrap(), "access-3-gateway", "kept until it runs out");
+
+    // Conditional Access refusing the refresh: an actionable state, not "sign in again".
+    store.save_refresh("blocked");
+    let blocked = Session::open(&cfg, store.clone()).unwrap();
+    assert!(matches!(blocked.who(), Err(GraphError::Blocked(_))));
+
+    // Signing out leaves nothing behind.
+    let mut cfg = cfg;
+    session.sign_out(&mut cfg);
+    assert!(store.load_refresh().is_none() && cfg.m365_account_id.is_empty());
+    MOCK.with(|m| *m.borrow_mut() = None);
+    let _ = std::fs::remove_dir_all(&store.dir);
 }

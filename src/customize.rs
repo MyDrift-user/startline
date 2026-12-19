@@ -138,13 +138,6 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, tab: Tab) {
             ui.add_space(((room - width) / 2.0).max(16.0));
             ui.allocate_ui_with_layout(vec2(width, 0.0), Layout::top_down(Align::Min), |ui| {
                 ui.set_width(width);
-                if menu.policy.on_page(tab) {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new('\u{E72E}'.to_string()).font(icon_font(13.0)).color(pal.sub));
-                        ui.label(RichText::new(tr("Your organization manages some of this page, so those settings are dimmed or removed.")).size(12.5).color(pal.sub));
-                    });
-                    ui.add_space(10.0);
-                }
                 match tab {
                     Tab::Appearance => appearance(menu, ui, pal),
                     Tab::StartMenu => start_menu(menu, ui, pal),

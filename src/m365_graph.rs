@@ -3,7 +3,14 @@
 
 use serde_json::Value;
 
-pub const GRAPH: &str = "https://graph.microsoft.com/v1.0";
+/// Graph's address; in tests, a stand-in on this PC.
+pub fn graph_base() -> String {
+    #[cfg(test)]
+    if let Some(mock) = crate::m365::mock_base() {
+        return format!("{mock}/graph/v1.0");
+    }
+    "https://graph.microsoft.com/v1.0".into()
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum GraphError {
@@ -11,6 +18,8 @@ pub enum GraphError {
     SignInNeeded,
     /// The organization doesn't let people agree to Startline's permissions themselves: an administrator has to.
     AdminConsent,
+    /// The organization's access rules (Conditional Access, app assignment) stop this sign-in: Microsoft's reason.
+    Blocked(String),
     /// Graph answered, with an error: its status and message.
     Refused(u16, String),
     /// Graph couldn't be reached.
@@ -42,12 +51,37 @@ pub fn http(method: &str, url: &str, headers: &[(&str, &str)], body: Option<(&st
             let content = HttpStringContent::CreateFromStringWithEncodingAndMediaType(&HSTRING::from(text), windows::Storage::Streams::UnicodeEncoding::Utf8, &HSTRING::from(kind))?;
             request.SetContent(&content)?;
         }
-        let response = client.SendRequestAsync(&request)?.join()?;
+        let sending = client.SendRequestAsync(&request)?;
+        finish_within(&sending, LIMIT, None)?;
+        let response = sending.join()?;
         let status = response.StatusCode()?.0 as u16;
-        let text = response.Content()?.ReadAsStringAsync()?.join()?.to_string();
+        let reading = response.Content()?.ReadAsStringAsync()?;
+        finish_within(&reading, LIMIT, None)?;
+        let text = reading.join()?.to_string();
         Ok((status, text))
     };
     run().map_err(|e| e.message().to_string())
+}
+
+/// How long one request may take, sending or reading.
+const LIMIT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// Waits for one of Windows's asynchronous calls at most `limit`, or until `cancel` is set, and cancels it then: a
+/// server that never answers mustn't hold anything up for good.
+pub fn finish_within(call: &impl windows::core::Interface, limit: std::time::Duration, cancel: Option<&std::sync::atomic::AtomicBool>) -> windows::core::Result<()> {
+    use windows_future::{AsyncStatus, IAsyncInfo};
+    let info: IAsyncInfo = call.cast()?;
+    let started = std::time::Instant::now();
+    loop {
+        if info.Status()? != AsyncStatus::Started {
+            return Ok(());
+        }
+        if started.elapsed() > limit || cancel.is_some_and(|c| c.load(std::sync::atomic::Ordering::Relaxed)) {
+            let _ = info.Cancel();
+            return Err(windows::core::Error::new(windows::Win32::Foundation::ERROR_TIMEOUT.to_hresult(), crate::i18n::tr("No answer in time.")));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
 }
 
 /// Something that hands out an access token for Graph, getting a new one when it has to.
@@ -55,6 +89,10 @@ pub trait Tokens: Send + Sync {
     fn token(&self) -> Result<String, GraphError>;
     /// The token was refused: the next one has to be new.
     fn forget(&self);
+    /// A token for another resource than Graph, such as an organization's AI gateway, from the same sign-in.
+    fn token_for(&self, _scopes: &[&str]) -> Result<String, GraphError> {
+        Err(GraphError::SignInNeeded)
+    }
 }
 
 /// The real Graph, with tokens from the sign-in.
@@ -68,7 +106,7 @@ impl HttpGraph {
             let bearer = format!("Bearer {}", self.tokens.token()?);
             let mut all: Vec<(&str, &str)> = vec![("Authorization", bearer.as_str())]; // i18n-ignore: an HTTP header
             all.extend_from_slice(headers);
-            let (status, text) = http(method, &format!("{GRAPH}{path}"), &all, body.map(|b| ("application/json", b))).map_err(GraphError::Offline)?;
+            let (status, text) = http(method, &format!("{}{path}", graph_base()), &all, body.map(|b| ("application/json", b))).map_err(GraphError::Offline)?;
             if (200..300).contains(&status) {
                 return Ok(text);
             }
@@ -98,9 +136,12 @@ pub fn error_of(status: u16, body: &str) -> GraphError {
     let json: Value = serde_json::from_str(body).unwrap_or(Value::Null);
     let message = json["error"]["message"].as_str().or_else(|| json["error_description"].as_str()).unwrap_or("").to_string();
     let code = json["error"]["code"].as_str().or_else(|| json["error"].as_str()).unwrap_or("");
-    if crate::m365::needs_admin_consent(&message) || crate::m365::needs_admin_consent(code) {
+    let both = format!("{code} {message}");
+    if crate::m365::needs_admin_consent(&both) {
         GraphError::AdminConsent
-    } else if status == 401 || code == "InvalidAuthenticationToken" || code == "interaction_required" || code == "invalid_grant" {
+    } else if crate::m365::blocked_by_rules(&both) {
+        GraphError::Blocked(message)
+    } else if status == 401 || code == "InvalidAuthenticationToken" || crate::m365::needs_person(&both) {
         GraphError::SignInNeeded
     } else {
         GraphError::Refused(status, if message.is_empty() { code.to_string() } else { message })
