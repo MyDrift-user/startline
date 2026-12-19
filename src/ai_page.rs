@@ -1,6 +1,6 @@
 //! The AI page of Settings: the switch, the keyword, and the profiles questions go to.
 
-use crate::ai::{self, Profile, Provider};
+use crate::ai::{self, Auth, Profile, Provider};
 use crate::customize::{card, heading, page_header};
 use crate::i18n::tr;
 use crate::ui::Menu;
@@ -16,19 +16,32 @@ pub struct Draft {
     pub address: String,
     pub key: String,
     pub web: bool,
+    /// Signs in to an organization's endpoint with the Microsoft 365 account instead of a key.
+    pub entra: bool,
+    /// What the token is for; empty asks for Azure AI's.
+    pub scope: String,
 }
 
 impl Default for Draft {
     fn default() -> Self {
-        Draft { name: String::new(), provider: Provider::Anthropic, model: Provider::Anthropic.default_model().into(), address: String::new(), key: String::new(), web: false }
+        Draft { name: String::new(), provider: Provider::Anthropic, model: Provider::Anthropic.default_model().into(), address: String::new(), key: String::new(), web: false, entra: false, scope: String::new() }
     }
 }
 
 impl Draft {
     pub fn profile(&self) -> Option<Profile> {
         let name = if self.name.trim().is_empty() { tr(self.provider.label()).to_string() } else { self.name.trim().to_string() };
-        ai::profile_of(&ai::line_of(&Profile { name, provider: self.provider, model: self.model.trim().to_string(), address: self.address.trim().to_string(), web: self.web, org: false }))
+        let scope = if self.scope.trim().is_empty() { ai::AZURE_AI_SCOPE.to_string() } else { self.scope.trim().to_string() };
+        let auth = if self.entra { Auth::Entra(scope) } else { Auth::Key };
+        ai::profile_of(&ai::line_of(&Profile { name, provider: self.provider, model: self.model.trim().to_string(), address: self.address.trim().to_string(), web: self.web, auth, org: false }))
     }
+}
+
+/// A profile whose key is being given or changed, by name.
+#[derive(Clone, Debug, Default)]
+pub struct KeyEdit {
+    pub name: String,
+    pub key: String,
 }
 
 /// A title with its explanation in a tooltip, and a switch.
@@ -90,13 +103,53 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
                     } else if ui.small_button(RichText::new('\u{E74D}'.to_string()).font(icon_font(12.0))).on_hover_text(tr("Remove")).clicked() {
                         remove = Some(profile.name.clone());
                     }
-                    let needs_key = profile.provider != Provider::Compatible && !ai::has_key(&profile.name) && !(profile.org && !menu.cfg.ai_org_key.is_empty());
-                    if needs_key {
-                        ui.label(RichText::new('\u{E7BA}'.to_string()).font(icon_font(12.0)).color(Color32::from_rgb(222, 120, 96))).on_hover_text(tr("No API key"));
+                    match &profile.auth {
+                        // The organization's endpoint takes the Microsoft 365 sign-in: there's no key to give.
+                        Auth::Entra(_) => {
+                            let signed_in = crate::m365::signed_in(&menu.cfg);
+                            let glyph = if signed_in { '\u{E77B}' } else { '\u{E7BA}' };
+                            let color = if signed_in { pal.sub } else { crate::m365::page::warning_color() };
+                            let tip = if signed_in { tr("Signs in with your Microsoft 365 account") } else { tr("Signs in with your Microsoft 365 account: sign in on the Microsoft 365 page first.") };
+                            ui.label(RichText::new(glyph.to_string()).font(icon_font(12.0)).color(color)).on_hover_text(tip);
+                        }
+                        Auth::Key => {
+                            if ui.small_button(RichText::new('\u{E8D7}'.to_string()).font(icon_font(12.0))).on_hover_text(tr("API key")).clicked() {
+                                menu.ai_key_edit = Some(crate::ai_page::KeyEdit { name: profile.name.clone(), key: String::new() });
+                            }
+                            if ai::needs_key(profile) {
+                                ui.label(RichText::new('\u{E7BA}'.to_string()).font(icon_font(12.0)).color(crate::m365::page::warning_color())).on_hover_text(tr("No API key"));
+                            }
+                        }
                     }
                     ui.add(Label::new(RichText::new(detail).size(12.0).color(pal.sub)).truncate());
                 });
             });
+            if menu.ai_key_edit.as_ref().is_some_and(|edit| edit.name == profile.name) {
+                let mut done = false;
+                ui.horizontal(|ui| {
+                    ui.add_space(22.0);
+                    let edit = menu.ai_key_edit.as_mut().expect("checked above");
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.button(tr("Cancel")).clicked() {
+                            done = true;
+                        }
+                        let has = ai::has_key(&profile.name);
+                        if has && ui.button(tr("Remove the key")).clicked() {
+                            ai::set_key(&profile.name, "");
+                            done = true;
+                        }
+                        let save = ui.add_enabled(!edit.key.trim().is_empty(), Button::new(tr("Save"))).clicked();
+                        let typed = text_box(ui, None, TextEdit::singleline(&mut edit.key).password(true).hint_text(if has { tr("A new key") } else { tr("API key") }).desired_width(ui.available_width()));
+                        if save || (typed.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) && !edit.key.trim().is_empty()) {
+                            ai::set_key(&profile.name, &edit.key);
+                            done = true;
+                        }
+                    });
+                });
+                if done {
+                    menu.ai_key_edit = None;
+                }
+            }
         }
         if let Some(name) = pick {
             menu.cfg.ai_default = name;
@@ -167,10 +220,22 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
                             text_box(ui, None, TextEdit::singleline(&mut draft.address).desired_width(ui.available_width()));
                         });
                     }
-                    ui.horizontal(|ui| {
-                        label(ui, tr("API key"), tr("Kept encrypted for your Windows account."));
-                        text_box(ui, None, TextEdit::singleline(&mut draft.key).password(true).desired_width(ui.available_width()));
-                    });
+                    if draft.provider == Provider::Compatible {
+                        toggle(ui, tr("Sign in with Microsoft 365"), tr("For your organization's own endpoint or gateway, such as Azure OpenAI or API Management, that takes your Microsoft 365 sign-in instead of a key. Needs an https:// address."), &mut draft.entra, pal);
+                    } else {
+                        draft.entra = false;
+                    }
+                    if draft.entra {
+                        ui.horizontal(|ui| {
+                            label(ui, tr("Token for"), tr("The scope the endpoint wants a token for, such as api://contoso-ai/.default. Empty asks for Azure AI services."));
+                            text_box(ui, None, TextEdit::singleline(&mut draft.scope).hint_text(ai::AZURE_AI_SCOPE).desired_width(ui.available_width()));
+                        });
+                    } else {
+                        ui.horizontal(|ui| {
+                            label(ui, tr("API key"), tr("Kept in Windows Credential Manager, for your Windows account only."));
+                            text_box(ui, None, TextEdit::singleline(&mut draft.key).password(true).desired_width(ui.available_width()));
+                        });
+                    }
                     if draft.provider.searches_web() && web_allowed {
                         toggle(ui, tr("Search the web"), tr("The provider searches the web itself, so links and pictures in answers are real. It may cost more and take longer."), &mut draft.web, pal);
                     }
@@ -178,7 +243,9 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
                         let profile = draft.profile().filter(|p| !profiles.iter().any(|o| o.name == p.name));
                         if ui.add_enabled(profile.is_some(), Button::new(tr("Add"))).clicked() {
                             if let Some(profile) = profile {
-                                ai::set_key(&profile.name, &draft.key);
+                                if !draft.entra {
+                                    ai::set_key(&profile.name, &draft.key);
+                                }
                                 menu.cfg.ai_profiles.push(ai::line_of(&profile));
                                 close = true;
                             }

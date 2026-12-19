@@ -3,14 +3,15 @@
 //! in as HTML the model writes, sanitized by the ammonia crate and shown by ai_view.rs in place of the results.
 //!
 //! Profiles name a provider (Anthropic, OpenAI, OpenRouter, or any OpenAI-compatible endpoint such as Ollama, LM Studio
-//! or Azure), a model and, where it applies, an address. Their API keys are kept encrypted for this Windows account,
-//! like the calendars' passwords. An organization can add its own profiles and key, limit the providers, and keep
-//! people to its profiles, by policy.
+//! or Azure), a model and, where it applies, an address. Each person's API keys are in Windows Credential Manager, like
+//! the calendars' passwords. An organization can add its own profiles, limit the providers, and keep people to its
+//! profiles, by policy; it never hands out a key: its profiles sign in to its own endpoint or gateway (Azure OpenAI,
+//! API Management, any that takes a Microsoft Entra token) with the person's Microsoft 365 sign-in, or take the
+//! person's own key.
 
 use crate::config::Config;
 use crate::policy::Policies;
 use serde_json::{Value, json};
-use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -91,6 +92,19 @@ impl Provider {
     }
 }
 
+/// How a profile proves who's asking.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Auth {
+    /// The person's own API key, from Credential Manager (none for a local endpoint).
+    Key,
+    /// A Microsoft Entra token for these scopes, from the person's Microsoft 365 sign-in: an organization's own
+    /// endpoint or gateway.
+    Entra(String),
+}
+
+/// What an Entra profile asks a token for when it doesn't say: Azure OpenAI and Azure AI services.
+pub const AZURE_AI_SCOPE: &str = "https://cognitiveservices.azure.com/.default";
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Profile {
     pub name: String,
@@ -100,11 +114,12 @@ pub struct Profile {
     pub address: String,
     /// The provider searches the web itself, so links and pictures are real.
     pub web: bool,
-    /// Added by the organization: not removable, and its key may come from policy.
+    pub auth: Auth,
+    /// Added by the organization: not removable.
     pub org: bool,
 }
 
-/// "Name|provider|model", "Name|provider|model|address" or "Name|provider|model|address|web".
+/// "Name|provider|model", then optionally "|address", "|web" and "|entra" or "|entra:<scope>".
 pub fn profile_of(line: &str) -> Option<Profile> {
     let parts: Vec<&str> = line.split('|').map(str::trim).collect();
     let (name, provider) = (*parts.first()?, Provider::of(parts.get(1)?)?);
@@ -112,15 +127,28 @@ pub fn profile_of(line: &str) -> Option<Profile> {
     let model = if model.is_empty() { provider.default_model() } else { model };
     let address = parts.get(3).copied().unwrap_or("");
     let web = parts.get(4).is_some_and(|w| w.eq_ignore_ascii_case("web"));
+    let auth = match parts.get(5).copied().unwrap_or("") {
+        "" => Auth::Key,
+        sign if sign.eq_ignore_ascii_case("entra") => Auth::Entra(AZURE_AI_SCOPE.into()),
+        sign => match sign.split_once(':') {
+            Some((kind, scope)) if kind.eq_ignore_ascii_case("entra") && !scope.trim().is_empty() && !scope.contains(char::is_whitespace) => Auth::Entra(scope.trim().to_string()),
+            _ => return None,
+        },
+    };
     let address_ok = address.is_empty() || ((address.starts_with("https://") || address.starts_with("http://")) && !address.contains(char::is_whitespace));
-    (!name.is_empty() && !model.is_empty() && address_ok).then(|| Profile { name: name.to_string(), provider, model: model.to_string(), address: address.to_string(), web, org: false })
+    // A token for the organization goes only to an address of its own, and only encrypted.
+    let auth_ok = auth == Auth::Key || address.starts_with("https://");
+    (!name.is_empty() && !model.is_empty() && address_ok && auth_ok).then(|| Profile { name: name.to_string(), provider, model: model.to_string(), address: address.to_string(), web, auth, org: false })
 }
 
 pub fn line_of(profile: &Profile) -> String {
     let clean = |s: &str| s.replace('|', " ").trim().to_string();
     let mut line = format!("{}|{}|{}|{}", clean(&profile.name), profile.provider.id(), clean(&profile.model), clean(&profile.address));
-    if profile.web {
-        line.push_str("|web");
+    if profile.web || profile.auth != Auth::Key {
+        line.push_str(if profile.web { "|web" } else { "|" });
+    }
+    if let Auth::Entra(scope) = &profile.auth {
+        line.push_str(&if scope == AZURE_AI_SCOPE { "|entra".to_string() } else { format!("|entra:{}", clean(scope)) });
     }
     line
 }
@@ -156,29 +184,43 @@ pub fn active(cfg: &Config, policy: &Policies) -> Option<Profile> {
     all.iter().find(|p| p.name == cfg.ai_default).or(all.first()).cloned()
 }
 
-fn keys_file() -> std::path::PathBuf {
-    crate::config::data_dir().join("ai-keys.bin")
+const SECRET_KIND: &str = "ai";
+
+/// Keys an older copy kept in a file of its own move into Credential Manager, once.
+fn migrate_keys() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| crate::secrets::migrate_sealed_file(&crate::config::data_dir().join("ai-keys.bin"), SECRET_KIND));
 }
 
-/// The API key kept for a profile; an organization's profile without one uses the organization's key.
-pub fn key_for(profile: &Profile, cfg: &Config) -> String {
-    let own = crate::calendars::read_sealed::<HashMap<String, String>>(&keys_file()).remove(&profile.name).unwrap_or_default();
-    if own.is_empty() && profile.org { cfg.ai_org_key.clone() } else { own }
+/// The person's own API key for a profile, from Credential Manager.
+pub fn key_for(profile: &Profile) -> String {
+    migrate_keys();
+    crate::secrets::get(SECRET_KIND, &profile.name).unwrap_or_default()
 }
 
 pub fn has_key(name: &str) -> bool {
-    crate::calendars::read_sealed::<HashMap<String, String>>(&keys_file()).get(name).is_some_and(|k| !k.is_empty())
+    migrate_keys();
+    crate::secrets::get(SECRET_KIND, name).is_some()
 }
 
-/// Keeps a profile's key, or forgets it when empty.
-pub fn set_key(name: &str, key: &str) {
-    let mut all: HashMap<String, String> = crate::calendars::read_sealed(&keys_file());
-    if key.trim().is_empty() {
-        all.remove(name);
-    } else {
-        all.insert(name.to_string(), key.trim().to_string());
-    }
-    crate::calendars::write_sealed(&keys_file(), &all);
+/// Whether a profile can't be used without a key the person still has to give.
+pub fn needs_key(profile: &Profile) -> bool {
+    profile.auth == Auth::Key && profile.provider != Provider::Compatible && !has_key(&profile.name)
+}
+
+/// Keeps a profile's key, or forgets it when empty. False when Windows wouldn't keep it.
+pub fn set_key(name: &str, key: &str) -> bool {
+    migrate_keys();
+    crate::secrets::set(SECRET_KIND, name, key.trim())
+}
+
+/// What a question is sent with, worked out on the thread that sends it: a key, or a token from the sign-in.
+pub type Credential = Box<dyn FnOnce() -> Result<String, String> + Send>;
+
+/// Whether the organization left an old key in the AiApiKey policy, which is no longer used.
+pub fn old_key_policy_set() -> bool {
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+    [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER].into_iter().any(|root| crate::platform::reg_text(root, "Software\\Policies\\Startline", "AiApiKey").is_some()) // i18n-ignore: registry names
 }
 
 // ---- Asking ----
@@ -229,7 +271,9 @@ pub fn request(profile: &Profile, key: &str, turns: &[Turn]) -> Request {
         Provider::Anthropic => {
             let model = profile.model.as_str();
             let mut body = json!({ "model": model, "max_tokens": 16000, "stream": true, "system": instructions(web), "messages": messages });
-            let mut headers = vec![json_header, ("x-api-key".into(), key.to_string()), ("anthropic-version".into(), "2026-10-21".into())]; // i18n-ignore: HTTP headers
+            // A gateway that takes the organization's sign-in wants it as a bearer token, as the others do.
+            let credential = if profile.auth == Auth::Key { ("x-api-key".to_string(), key.to_string()) } else { ("Authorization".to_string(), format!("Bearer {key}")) }; // i18n-ignore: HTTP headers
+            let mut headers = vec![json_header, credential, ("anthropic-version".into(), "2026-10-21".into())]; // i18n-ignore: HTTP headers
             // The current models take an effort; a quick answer needs little.
             if ["claude-haiku-5", "claude-sonnet-5", "claude-opus-5", "claude-fable-5", "claude-mythos-5"].iter().any(|m| model.starts_with(m)) {
                 body["output_config"] = json!({ "effort": "low" });
@@ -369,6 +413,35 @@ fn problem_of(status: u16, body: &str) -> String {
     }
 }
 
+/// The text of what has arrived, leaving a character split between two pieces to wait for the rest of it. Bytes that
+/// can never be a character are replaced, not waited on.
+fn take_utf8(carry: &mut Vec<u8>) -> String {
+    let mut text = String::new();
+    loop {
+        match std::str::from_utf8(carry) {
+            Ok(all) => {
+                text.push_str(all);
+                carry.clear();
+                return text;
+            }
+            Err(e) => {
+                let valid = e.valid_up_to();
+                text.push_str(&String::from_utf8_lossy(&carry[..valid]));
+                match e.error_len() {
+                    Some(bad) => {
+                        text.push('\u{FFFD}');
+                        carry.drain(..valid + bad);
+                    }
+                    None => {
+                        carry.drain(..valid);
+                        return text;
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// Sends the request and hands each piece of the body to `chunk` as it arrives, until the end or `cancel`.
 fn stream(request: &Request, cancel: &AtomicBool, mut chunk: impl FnMut(&str)) -> Result<(), String> {
     use windows::Foundation::Uri;
@@ -389,31 +462,35 @@ fn stream(request: &Request, cancel: &AtomicBool, mut chunk: impl FnMut(&str)) -
         }
         headers.TryAppendWithoutValidation(&HSTRING::from("Accept"), &HSTRING::from("text/event-stream"))?; // i18n-ignore: HTTP header and value
         message.SetContent(&HttpStringContent::CreateFromStringWithEncodingAndMediaType(&HSTRING::from(&request.body), UnicodeEncoding::Utf8, &HSTRING::from(kind))?)?;
-        let response = client.SendRequestWithOptionAsync(&message, HttpCompletionOption::ResponseHeadersRead)?.join()?;
+        use crate::m365::graph::finish_within;
+        use std::time::Duration;
+        // A model may think a while before its first word, and between two: never for good, and never past Esc.
+        let (first, quiet) = (Duration::from_secs(90), Duration::from_secs(120));
+        let sending = client.SendRequestWithOptionAsync(&message, HttpCompletionOption::ResponseHeadersRead)?;
+        finish_within(&sending, first, Some(cancel))?;
+        let response = sending.join()?;
         let status = response.StatusCode()?.0 as u16;
         if !(200..300).contains(&status) {
-            let body = response.Content()?.ReadAsStringAsync()?.join()?.to_string();
-            return Ok(Err(problem_of(status, &body)));
+            let reading = response.Content()?.ReadAsStringAsync()?;
+            finish_within(&reading, Duration::from_secs(30), Some(cancel))?;
+            return Ok(Err(problem_of(status, &reading.join()?.to_string())));
         }
-        let reader = DataReader::CreateDataReader(&response.Content()?.ReadAsInputStreamAsync()?.join()?)?;
+        let opening = response.Content()?.ReadAsInputStreamAsync()?;
+        finish_within(&opening, Duration::from_secs(30), Some(cancel))?;
+        let reader = DataReader::CreateDataReader(&opening.join()?)?;
         reader.SetInputStreamOptions(InputStreamOptions::Partial)?;
         let mut carry: Vec<u8> = Vec::new();
         while !cancel.load(Ordering::Relaxed) {
-            let got = reader.LoadAsync(16 * 1024)?.join()? as usize;
+            let loading = reader.LoadAsync(16 * 1024)?;
+            finish_within(&loading, quiet, Some(cancel))?;
+            let got = loading.join()? as usize;
             if got == 0 {
                 break;
             }
             let mut bytes = vec![0u8; got];
             reader.ReadBytes(&mut bytes)?;
             carry.extend_from_slice(&bytes);
-            // A character split between two pieces waits for the rest of it.
-            let valid = match std::str::from_utf8(&carry) {
-                Ok(_) => carry.len(),
-                Err(e) => e.valid_up_to(),
-            };
-            let text = String::from_utf8_lossy(&carry[..valid]).into_owned();
-            carry.drain(..valid);
-            chunk(&text);
+            chunk(&take_utf8(&mut carry));
         }
         Ok(Ok(()))
     };
@@ -439,18 +516,39 @@ pub struct Chat {
 
 impl Chat {
     /// Asks `question`, after what was asked and answered before in this conversation.
-    pub fn ask(profile: Profile, key: String, turns: Vec<Turn>, question: String, ctx: egui::Context) -> Chat {
+    pub fn ask(profile: Profile, credential: Credential, turns: Vec<Turn>, question: String, ctx: egui::Context) -> Chat {
         let live: Arc<Mutex<Live>> = Arc::default();
         let cancel = Arc::new(AtomicBool::new(false));
         let mut asked = turns.clone();
         asked.push(Turn { user: true, text: question.clone() });
-        let request = request(&profile, &key, &asked);
         let (slot, stop, provider) = (live.clone(), cancel.clone(), profile.provider);
+        let asking = profile.clone();
         let _ = std::thread::Builder::new().name("ai".into()).spawn(move || {
             crate::platform::com_init();
+            let secret = match credential() {
+                Ok(secret) => secret,
+                Err(problem) => {
+                    let mut live = slot.lock().unwrap_or_else(|e| e.into_inner());
+                    live.problem = Some(problem);
+                    live.done = true;
+                    ctx.request_repaint();
+                    return;
+                }
+            };
+            let request = request(&asking, &secret, &asked);
+            crate::log::verbose(&format!("asking {} ({:?})", asking.provider.id(), asking.auth)); // i18n-ignore: a log line
+            let secret_given = !secret.is_empty();
+            drop(secret);
+            if secret_given && !crate::calendars::safe_for_password(&request.url) {
+                let mut live = slot.lock().unwrap_or_else(|e| e.into_inner());
+                live.problem = Some(crate::i18n::tr("A key is only sent to an https:// address or to this PC.").into());
+                live.done = true;
+                ctx.request_repaint();
+                return;
+            }
             let mut sse = Sse::default();
             let take = |events: Vec<String>, slot: &Mutex<Live>| {
-                let mut live = slot.lock().unwrap();
+                let mut live = slot.lock().unwrap_or_else(|e| e.into_inner());
                 for data in events {
                     match event_of(provider, &data) {
                         Event::Text(text) => live.text.push_str(&text),
@@ -465,7 +563,7 @@ impl Chat {
                 ctx.request_repaint();
             });
             take(sse.finish().into_iter().collect(), &slot);
-            let mut live = slot.lock().unwrap();
+            let mut live = slot.lock().unwrap_or_else(|e| e.into_inner());
             if let Err(problem) = result {
                 live.problem = Some(problem);
             }
@@ -482,7 +580,7 @@ impl Chat {
     pub fn history(&self) -> Vec<Turn> {
         let mut turns = self.turns.clone();
         turns.push(Turn { user: true, text: self.question.clone() });
-        let live = self.live.lock().unwrap();
+        let live = self.live.lock().unwrap_or_else(|e| e.into_inner());
         if !live.text.is_empty() {
             turns.push(Turn { user: false, text: live.text.clone() });
         }
@@ -505,7 +603,9 @@ pub fn sanitize(html: &str) -> String {
     // Code fences some models put around HTML anyway.
     let html = html.strip_prefix("```html").or_else(|| html.strip_prefix("```")).unwrap_or(html);
     let html = html.strip_suffix("```").unwrap_or(html);
+    let html = pictures_as_links(html);
     ammonia::Builder::default()
+        .rm_tags(["img"])
         .url_schemes(["https", "http", "mailto"].into_iter().collect())
         .link_rel(Some("noopener noreferrer nofollow")) // i18n-ignore: link attributes
         .add_clean_content_tags(["head", "title", "form", "noscript", "template"])
@@ -513,8 +613,27 @@ pub fn sanitize(html: &str) -> String {
             ("img", "src") if !value.starts_with("https://") => None,
             _ => Some(value.into()),
         })
-        .clean(html)
+        .clean(&html)
         .to_string()
+}
+
+/// Pictures as links to them, named by their alt text: a picture loads by itself, and its address could carry the
+/// conversation to whoever a web page the model read told it to send it to. A link only goes when it's clicked.
+fn pictures_as_links(html: &str) -> String {
+    use std::sync::LazyLock;
+    static IMG: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r#"(?is)<img\b([^>]*)>"#).expect("a valid pattern"));
+    static ATTR: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r#"(?is)\b(src|alt)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))"#).expect("a valid pattern"));
+    IMG.replace_all(html, |found: &regex::Captures| {
+        let (mut src, mut alt) = (String::new(), String::new());
+        for attr in ATTR.captures_iter(&found[1]) {
+            let value = attr.get(2).or(attr.get(3)).or(attr.get(4)).map_or("", |m| m.as_str()).to_string();
+            if attr[1].eq_ignore_ascii_case("src") { src = value } else { alt = value }
+        }
+        let name = if alt.trim().is_empty() { crate::i18n::tr("Picture").to_string() } else { crate::trf!("Picture: {name}", name = alt.trim()) };
+        // Only https pictures become links; ammonia cleans what's put here like the rest.
+        if src.starts_with("https://") { format!(r#"<a href="{}">{}</a>"#, src.replace('"', "&quot;"), name.replace('<', "&lt;")) } else { String::new() }
+    })
+    .into_owned()
 }
 
 #[cfg(test)]
@@ -529,12 +648,13 @@ mod tests {
         assert_eq!(active(&own, &free).unwrap().name, "Local", "the one picked");
         assert!(!enabled(&Config::default(), &free), "off at first");
 
-        let org_line = "Company|anthropic||https://ai-gateway.example|web";
+        let org_line = "Company|anthropic||https://ai-gateway.example|web|entra:api://ai-gateway/.default";
         let policy = Policies::from_raw(&crate::policy::tests_raw(json!({
             "AiProfiles": [org_line],
             "AiOwnProfiles": 0,
             "AiWebSearch": 0,
             "Allow_AiProvider_Compatible": 0,
+            // An old copy's organization key: never used any more.
             "AiApiKey": "org-key",
         })));
         let mut cfg = own.clone();
@@ -542,8 +662,12 @@ mod tests {
         let usable = profiles(&cfg, &policy);
         assert_eq!(usable.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Company"], "only the organization's profile");
         assert!(usable[0].org && !usable[0].web, "web search taken away");
+        assert_eq!(usable[0].auth, Auth::Entra("api://ai-gateway/.default".into()), "it signs in with the person's Microsoft 365 account");
+        assert!(!needs_key(&usable[0]));
         assert_eq!(active(&cfg, &policy).unwrap().name, "Company", "the picked one isn't allowed any more");
-        assert_eq!(key_for(&usable[0], &cfg), "org-key");
+        assert!(!serde_json::to_string(&cfg).unwrap().contains("org-key"), "no key from policy anywhere in the settings");
+        let sent = request(&usable[0], "eyJ0-token", &[Turn { user: true, text: "Hi".into() }]);
+        assert!(sent.headers.contains(&("Authorization".into(), "Bearer eyJ0-token".into())) && !sent.headers.iter().any(|(k, _)| k == "x-api-key"), "a token goes as a bearer token");
 
         let off = Policies::from_raw(&crate::policy::tests_raw(json!({ "AiAssistant": 0 })));
         let mut cfg = own.clone();
@@ -565,7 +689,10 @@ mod tests {
         }
         assert!(clean.contains("<h3>Paris</h3>"));
         assert!(clean.contains(r#"href="https://en.wikipedia.org/wiki/Paris""#) && clean.contains("noopener"));
-        assert!(clean.contains(r#"src="https://upload.wikimedia.org/eiffel.jpg""#) && clean.contains(r#"alt="Eiffel Tower""#));
+        // Pictures are links, loaded only when clicked, so an address can't carry anything away by itself.
+        assert!(!clean.contains("<img"), "{clean}");
+        assert!(clean.contains(r#"href="https://upload.wikimedia.org/eiffel.jpg""#) && clean.contains("Picture: Eiffel Tower"), "{clean}");
+        assert_eq!(pictures_as_links(r#"<img alt='A "cat"' src=https://x.test/c.png>"#), r#"<a href="https://x.test/c.png">Picture: A "cat"</a>"#);
         assert!(!clean.contains("```"));
         assert_eq!(sanitize("<p>Half an ans"), "<p>Half an ans</p>", "an answer still arriving shows as far as it goes");
     }
@@ -581,6 +708,19 @@ mod tests {
         assert_eq!(profile_of("Local|compatible"), None, "an endpoint of one's own needs a model");
         assert_eq!(profile_of("Bad|anthropic|m|file:///c:/x"), None);
         assert_eq!(profile_of("Bad|nobody|m"), None);
+        // An organization's endpoint with the person's Microsoft 365 sign-in.
+        let azure = profile_of("Azure|compatible|gpt-5-mini|https://contoso.openai.azure.com/openai/v1||entra").unwrap();
+        assert_eq!(azure.auth, Auth::Entra(AZURE_AI_SCOPE.into()));
+        assert_eq!(line_of(&azure), "Azure|compatible|gpt-5-mini|https://contoso.openai.azure.com/openai/v1||entra");
+        let gateway = profile_of("Gateway|openai|gpt-5|https://apim.contoso.com/ai|web|entra:api://contoso-ai/.default").unwrap();
+        assert_eq!(line_of(&gateway), "Gateway|openai|gpt-5|https://apim.contoso.com/ai|web|entra:api://contoso-ai/.default");
+        assert_eq!(profile_of("Plain|compatible|m|http://ai.contoso.com/v1||entra"), None, "a token only goes encrypted");
+        assert_eq!(profile_of("Odd|openai|m|https://x.test||sometimes"), None);
+        // Text that can never be a character doesn't hold up what follows.
+        let mut carry = b"ok \xff then \xe2\x82".to_vec();
+        assert_eq!(take_utf8(&mut carry), "ok \u{FFFD} then ");
+        carry.push(0xac);
+        assert_eq!(take_utf8(&mut carry), "\u{20AC}");
     }
 
     #[test]

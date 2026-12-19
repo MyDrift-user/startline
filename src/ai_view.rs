@@ -1,9 +1,11 @@
 //! Where an AI answer is shown: a WebView2 (through the wry crate) laid over the menu below the search box, in place
 //! of the results. egui can't show HTML; WebView2 is part of Windows 10 and 11.
 //!
-//! The page is Startline's own: a strict Content Security Policy (pictures from https only, no scripts from the page,
-//! no frames, no forms, nothing else loaded), a stylesheet in the menu's colors, and the answer put in as HTML that
-//! ai::sanitize already cleaned. Links never open inside the menu: they go to the default browser.
+//! The page is Startline's own: a strict Content Security Policy (nothing loaded from anywhere, not even pictures, no
+//! scripts from the page, no frames, no forms), a stylesheet in the menu's colors, and the answer put in as HTML that
+//! ai::sanitize already cleaned. Pictures would load by themselves, and an address can carry the conversation to
+//! whoever a web page told the model to send it to: they're links instead. Links never open inside the menu: they go
+//! to the default browser.
 
 use crate::widgets::Pal;
 use egui::{Color32, Rect};
@@ -53,7 +55,7 @@ fn shell(pal: &Pal) -> String {
     let (bg, surface, text, sub, accent, line) = (css(pal.bg), css(pal.surface), css(pal.text), css(pal.sub), css(pal.accent), css(pal.line));
     format!(
         r#"<!DOCTYPE html><!-- // i18n-ignore: the page around an answer --><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https:; style-src 'unsafe-inline'; script-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'none'; style-src 'unsafe-inline'; script-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <style>
 html,body{{margin:0;background:{bg};color:{text};font:14px/1.5 "Segoe UI Variable Text","Segoe UI",sans-serif;-webkit-user-select:text;}}
@@ -63,7 +65,6 @@ h1,h2,h3,h4{{font-family:"Segoe UI Variable Display","Segoe UI",sans-serif;font-
 h1,h2,h3{{font-size:17px;}} h4{{font-size:15px;}}
 p{{margin:0 0 9px;}} ul,ol{{margin:0 0 9px;padding-left:22px;}} li{{margin:2px 0;}}
 a{{color:{accent};text-decoration:none;}} a:hover{{text-decoration:underline;}} a:not([href]){{color:inherit;}}
-img{{max-width:100%;max-height:240px;border-radius:6px;margin:4px 0;display:block;}}
 table{{border-collapse:collapse;margin:0 0 10px;font-size:13px;}} th,td{{border-bottom:1px solid {line};padding:4px 10px 4px 0;text-align:left;vertical-align:top;}} th{{color:{sub};font-weight:600;}}
 code{{font-family:"Cascadia Mono",Consolas,monospace;font-size:12.5px;background:{surface};padding:1px 4px;border-radius:4px;}}
 pre{{background:{surface};padding:8px 10px;border-radius:6px;overflow:auto;}} pre code{{padding:0;background:none;}}
@@ -166,25 +167,26 @@ impl View {
             .with_devtools(false)
             .with_focused(false)
             .with_clipboard(true)
+            .with_incognito(true)
             .with_default_context_menus(false)
             .with_browser_accelerator_keys(false)
             // The page itself, and nothing else: a link goes to the browser.
             .with_navigation_handler(move |url| {
                 if openable(&url) {
-                    links.lock().unwrap().push(Asked::Open(url));
+                    links.lock().unwrap_or_else(|e| e.into_inner()).push(Asked::Open(url));
                     return false;
                 }
                 url.starts_with("about:") || url.starts_with("data:")
             })
             .with_new_window_req_handler(move |url, _| {
                 if openable(&url) {
-                    windows.lock().unwrap().push(Asked::Open(url));
+                    windows.lock().unwrap_or_else(|e| e.into_inner()).push(Asked::Open(url));
                 }
                 wry::NewWindowResponse::Deny
             })
             .with_ipc_handler(move |request| {
                 if request.body() == "escape" {
-                    keys.lock().unwrap().push(Asked::Escape);
+                    keys.lock().unwrap_or_else(|e| e.into_inner()).push(Asked::Escape);
                 }
             });
         builder.build_as_child(&Parent(hwnd)).map_err(|e| e.to_string())
