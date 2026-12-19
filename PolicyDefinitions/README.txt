@@ -132,15 +132,32 @@ client in Entra ID: platform Mobile and desktop applications, with the redirect 
 ms-appx-web://Microsoft.AAD.BrokerPlugin/<client ID>, "Allow public client flows" on, and the delegated Microsoft Graph
 permissions User.Read, User.ReadBasic.All, Calendars.ReadWrite and Mail.ReadBasic. Then give Startline its application
 (client) ID, and your tenant's ID or domain so that only your accounts can sign in, in any of three ways. Where more
-than one is set, Group Policy wins, then the installer, then the build:
-  Group Policy    M365ClientId and M365TenantId.
+than one is set, a fixed policy wins and locks the box in Settings, then what the person entered in Settings >
+Microsoft 365 > Advanced (or the policy's default if they entered nothing), then the installer, then the build. There
+is no client secret anywhere: Startline is a public client, with no secret or certificate in the program, the
+installer or any policy.
+  Group Policy    M365ClientId and M365TenantId, fixed or as defaults.
+  Settings        Microsoft 365 > Advanced, for one account, unless a fixed policy sets them.
   The installer   msiexec /i <msi> M365CLIENTID=<client ID> M365TENANTID=<tenant>, or setup.exe /M365CLIENTID=<client ID>
                   /M365TENANTID=<tenant>. Written to HKLM\Software\Startline for this PC or HKCU\Software\Startline for
                   one account, kept by upgrades that don't give them again, removed on uninstall.
   The build       STARTLINE_M365_CLIENT_ID and STARTLINE_M365_TENANT_ID when building, or
                   installer\windows\package.ps1 -M365ClientId <client ID> -M365TenantId <tenant>.
-Settings shows which one is in use; startline.exe --m365-source prints it. With none of them set, Microsoft 365 shows
-as not available.
+startline.exe --m365-source prints which one is in use. With none of them set, Microsoft 365 shows "No app
+registration" until one is entered.
+
+Conditional Access. When the organization's sign-in rules stop a sign-in (a device that isn't compliant or joined, a
+place or app that isn't allowed, an account not assigned to the app), Settings shows "Blocked by your organization's
+sign-in rules" with Microsoft's reason in its tooltip. Multifactor authentication and other interactive challenges
+just ask the person to sign in again.
+
+AI without shared keys. The AiApiKey policy of Startline 0.0.3 and before is no longer read, and is not in these
+templates any more: a key in it was readable by every account on the PC. Remove the value from
+Software\Policies\Startline (HKLM and HKCU) and revoke the key at its provider; Startline writes a warning to its log
+while it's still there. Instead, give the organization's AiProfiles the entra sign, so they sign in to the
+organization's own https endpoint or gateway (Azure OpenAI, API Management, any that validates a Microsoft Entra
+token) with the person's Microsoft 365 account, or let each person enter their own key, which Startline keeps in
+Windows Credential Manager.
 
 EVERY VALUE
 ===========
@@ -517,11 +534,11 @@ M365Mail
 M365ClientId
     App registration (client ID)
     REG_SZ
-    The application (client) ID of the organization's own app registration, used instead of the one built into Startline. Must be a GUID; anything else is ignored.
+    The application (client) ID of the organization's own app registration, a public client with no secret, used instead of the one built into Startline. Must be a GUID; anything else is ignored. As a fixed setting people can't change it; as a default they can enter their own in Settings > Microsoft 365 > Advanced.
 M365TenantId
     Tenant
     REG_SZ
-    The tenant ID or domain, such as contoso.onmicrosoft.com. Only accounts of this tenant can sign in. Not set, any work or school account can.
+    The tenant ID or domain, such as contoso.onmicrosoft.com. Only accounts of this tenant can sign in. Not set, any work or school account can. As a fixed setting people can't change it.
 
 AI
 --
@@ -540,15 +557,11 @@ AiAskRow
 AiProfiles
     AI profiles
     list: REG_DWORD 1, its items in a subkey of the same name; fixed, they're added to people's own
-    One per line: Name|Provider|Model or Name|Provider|Model|Address|web. Provider is anthropic, openai, openrouter or compatible (any OpenAI-compatible endpoint, such as Ollama, LM Studio or Azure OpenAI, whose address it then needs, such as http://localhost:11434/v1). An empty Model takes the provider's quick one. web lets the provider search the web for real links and pictures. As a fixed setting they're shown to everyone and can't be removed; as a default they're the profiles people start with.
+    One per line: Name|Provider|Model, then optionally |Address, |web and |entra. Provider is anthropic, openai, openrouter or compatible (any OpenAI-compatible endpoint, such as Ollama, LM Studio or Azure OpenAI, whose address it then needs, such as http://localhost:11434/v1). An empty Model takes the provider's quick one. web lets the provider search the web for real links. entra signs in to the organization's own https endpoint or gateway (Azure OpenAI, API Management or any that takes a Microsoft Entra token) with the person's Microsoft 365 account, for Azure AI services; entra:<scope> asks for another scope, such as entra:api://contoso-ai/.default. Without entra each person gives their own key. As a fixed setting they're shown to everyone and can't be removed; as a default they're the profiles people start with.
 AiDefaultProfile
     AI profile in use
     REG_SZ
     The name of the profile questions go to. Not set or not found, the first one.
-AiApiKey
-    API key for the organization's profiles
-    REG_SZ
-    Used by the profiles of the AiProfiles policy that have no key of their own. Anyone who can read the policy's place in the Registry can read it: prefer a key with a spending limit, or a gateway of the organization's own.
 AiOwnProfiles  [fixed only]
     People's own AI profiles
     REG_DWORD, 1 on, 0 off

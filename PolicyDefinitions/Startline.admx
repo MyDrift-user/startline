@@ -2182,20 +2182,6 @@
         <text id="Value" valueName="AiDefaultProfile" required="true"/>
       </elements>
     </policy>
-    <policy name="AiApiKey" class="Both" displayName="$(string.P_AiApiKey)" explainText="$(string.E_AiApiKey)" presentation="$(presentation.P_AiApiKey)" key="Software\Policies\Startline">
-      <parentCategory ref="Ai"/>
-      <supportedOn ref="SUPPORTED_Startline"/>
-      <elements>
-        <text id="Value" valueName="AiApiKey" required="true"/>
-      </elements>
-    </policy>
-    <policy name="Rec_AiApiKey" class="Both" displayName="$(string.P_AiApiKey)" explainText="$(string.R_AiApiKey)" presentation="$(presentation.P_AiApiKey)" key="Software\Policies\Startline\Recommended">
-      <parentCategory ref="Rec_Ai"/>
-      <supportedOn ref="SUPPORTED_Startline"/>
-      <elements>
-        <text id="Value" valueName="AiApiKey" required="true"/>
-      </elements>
-    </policy>
     <policy name="AiOwnProfiles" class="Both" displayName="$(string.P_AiOwnProfiles)" explainText="$(string.E_AiOwnProfiles)" key="Software\Policies\Startline" valueName="AiOwnProfiles">
       <parentCategory ref="Ai"/>
       <supportedOn ref="SUPPORTED_Startline"/>
