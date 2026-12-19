@@ -233,7 +233,7 @@ impl Graph365 {
                 }
                 .unwrap_or_default();
                 if latest_worker.load(Ordering::Relaxed) == generation {
-                    *done_worker.lock().unwrap() = Some((generation, rows));
+                    *done_worker.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((generation, rows));
                     ctx.request_repaint();
                 }
             }
@@ -271,7 +271,7 @@ impl Provider for Graph365 {
     }
 
     fn poll(&mut self) -> bool {
-        let answer = self.done.lock().unwrap().take();
+        let answer = self.done.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
         match answer {
             Some((generation, rows)) if generation == self.latest.load(Ordering::Relaxed) => {
                 self.rows = rows;

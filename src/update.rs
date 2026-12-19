@@ -246,15 +246,19 @@ fn base_url(service: bool) -> Option<String> {
     if let Ok(url) = std::fs::read_to_string(r"C:\startline-update-test.txt") {
         return Some(url.trim().to_string());
     }
-    if service {
-        return None;
+    // Only a test build takes another address at all: a released copy always asks GitHub, over https.
+    #[cfg(feature = "update-test")]
+    if !service {
+        return std::env::var("STARTLINE_TEST_UPDATE_URL").ok();
     }
-    std::env::var("STARTLINE_TEST_UPDATE_URL").ok()
+    let _ = service;
+    None
 }
 
 fn download(url: &str, to: &Path, tested: bool) -> Result<(), String> {
     let mut c = hidden(system_tool("curl"));
-    c.args(["-fsSL", "--retry", "2", "--connect-timeout", "20", "-o"]).arg(to).arg(url);
+    // Never hangs: a whole download gets a quarter of an hour, and a release is far below the size limit.
+    c.args(["-fsSL", "--retry", "2", "--connect-timeout", "20", "--max-time", "900", "--max-filesize", "500M", "-o"]).arg(to).arg(url);
     if !tested {
         c.args(["--proto", "=https", "--proto-redir", "=https"]);
     }

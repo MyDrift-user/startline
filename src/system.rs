@@ -1017,6 +1017,11 @@ unsafe extern "system" fn system_wndproc(hwnd: HWND, message: u32, wparam: WPARA
                 }
                 return LRESULT(0);
             }
+            // Windows is signing out or shutting down: the index keeps what changed this time.
+            WM_ENDSESSION if wparam.0 != 0 => {
+                crate::index::save_before_exit();
+                return LRESULT(0);
+            }
             WM_POWERBROADCAST => {
                 // Back from sleep: the same.
                 if wparam.0 == RESUMED_AUTOMATIC || wparam.0 == RESUMED_BY_PERSON {
@@ -1382,6 +1387,8 @@ pub fn shutdown() -> ! {
     if hwnd != 0 {
         remove_tray(HWND(hwnd as *mut c_void));
     }
+    // What changed since the index was last saved isn't read all over again next time.
+    crate::index::save_before_exit();
     std::process::exit(0)
 }
 

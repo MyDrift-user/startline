@@ -54,6 +54,11 @@ fn png(data: &[u8]) -> Option<Favicon> {
     let mut decoder = ::png::Decoder::new(std::io::Cursor::new(data));
     decoder.set_transformations(::png::Transformations::normalize_to_color8());
     let mut reader = decoder.read_info().ok()?;
+    // The size the file claims, checked before anything is set aside for it: a header can claim gigabytes.
+    let claimed = reader.info();
+    if claimed.width == 0 || claimed.height == 0 || claimed.width > 512 || claimed.height > 512 {
+        return None;
+    }
     let mut buffer = vec![0; reader.output_buffer_size()?];
     let info = reader.next_frame(&mut buffer).ok()?;
     let (width, height) = (info.width as usize, info.height as usize);
