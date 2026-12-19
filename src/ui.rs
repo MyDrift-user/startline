@@ -192,6 +192,7 @@ pub struct Menu {
     /// Where the answer was last frame, which the menu leaves unpainted.
     pub(crate) ai_hole: Option<Rect>,
     pub(crate) ai_draft: Option<crate::ai_page::Draft>,
+    pub(crate) ai_key_edit: Option<crate::ai_page::KeyEdit>,
     /// The regular expression switch in the search box, for the searches until the menu closes.
     pub(crate) regex_now: Option<bool>,
     egui_ctx: Context,
@@ -342,6 +343,7 @@ impl Menu {
             ai_area: None,
             ai_hole: None,
             ai_draft: None,
+            ai_key_edit: None,
             regex_now: None,
             egui_ctx: ctx.clone(),
             teams_installed: crate::m365::teams_installed(),
@@ -682,8 +684,21 @@ impl Menu {
         if turns.len() > 8 {
             turns.drain(..turns.len() - 8);
         }
-        let key = crate::ai::key_for(&profile, &self.cfg);
-        self.ai = Some(crate::ai::Chat::ask(profile, key, turns, question, self.egui_ctx.clone()));
+        let credential: crate::ai::Credential = match &profile.auth {
+            crate::ai::Auth::Key => {
+                let key = crate::ai::key_for(&profile);
+                Box::new(move || Ok(key))
+            }
+            // The organization's endpoint: a token from the Microsoft 365 sign-in, asked for on the answer's thread.
+            crate::ai::Auth::Entra(scope) => {
+                let (session, scope) = (self.m365.clone(), scope.clone());
+                Box::new(move || match session {
+                    Some(session) => session.token_for(&[scope.as_str()]).map_err(|e| crate::m365::panel::problem_text(&e)),
+                    None => Err(tr("This profile signs in with your Microsoft 365 account: sign in on the Microsoft 365 page of Settings.").into()),
+                })
+            }
+        };
+        self.ai = Some(crate::ai::Chat::ask(profile, credential, turns, question, self.egui_ctx.clone()));
     }
 
     /// Shows the conversation's answer where the results would be, or hides it, and does what the page asks.
@@ -794,10 +809,12 @@ impl Menu {
                 let _ = platform::copy_text(&text);
             }
             Intent::TogglePin { name, target } => self.cfg.toggle_pin(&name, &target),
-            Intent::Link(url) => {
+            // Links come from Microsoft 365 and calendar files: only kinds that open a page, a message, a call or Teams.
+            Intent::Link(url) if crate::search::safe_link(&url) => {
                 platform::open_async("", url, String::new());
                 self.close_for_launch();
             }
+            Intent::Link(url) => crate::log::warn(&format!("a link of an unexpected kind wasn't opened ({})", url.split(':').next().unwrap_or(""))), // i18n-ignore: a log line
             Intent::Web(words) => {
                 let address = search::web_address(&self.cfg, &words);
                 if self.cfg.web_fixed {
