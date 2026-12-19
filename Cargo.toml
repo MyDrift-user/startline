@@ -17,8 +17,8 @@ winresource = "0.1"
 [dependencies]
 ed25519-dalek = { version = "3", default-features = false }
 sha2 = "0.11"
-eframe = { version = "0.37.0", default-features = false, features = ["glow", "default_fonts", "clipboard"] }
-egui = "0.37.0"
+eframe = { version = "0.38.1", default-features = false, features = ["glow", "default_fonts", "clipboard"] }
+egui = "0.38.1"
 # The calculator: expressions, units with their prefixes, number bases and currencies.
 fend-core = "1.5.9"
 # Calendars people subscribe to (ICS, CalDAV), with their repeating events and time zones.
