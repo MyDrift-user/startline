@@ -8,7 +8,7 @@ use super::*;
 use crate::config::Config;
 use crate::policy::{Policies, tests_raw};
 use serde_json::json;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// Answers recorded for the paths they start with; remembers every request.
 #[derive(Default)]
@@ -629,10 +629,20 @@ fn signing_in_refreshing_and_signing_out_against_a_stand_in_for_microsoft() {
     const CLIENT: &str = "11111111-2222-3333-4444-555555555555";
 
     // The browser sign-in: PKCE checked by the stand-in, the state checked by Startline.
-    let granted = auth::browser_sign_in_with("organizations", CLIENT, &["User.Read"], &mock.browser(None)).unwrap();
+    let granted = auth::browser_sign_in_with("organizations", CLIENT, &["User.Read"], &mock.browser(None), &AtomicBool::new(false)).unwrap();
     assert_eq!((granted.access.as_str(), granted.refresh.as_str()), ("access-1", "refresh-1"));
-    let changed = auth::browser_sign_in_with("organizations", CLIENT, &["User.Read"], &mock.browser(Some("forged")));
+    let changed = auth::browser_sign_in_with("organizations", CLIENT, &["User.Read"], &mock.browser(Some("forged")), &AtomicBool::new(false));
     assert!(matches!(changed, Err(SignInError::Failed(_))), "an answer with another state is ignored");
+    // A browser that never comes back: Cancel ends the wait at once, not after five minutes.
+    let cancel = Arc::new(AtomicBool::new(false));
+    let later = cancel.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        later.store(true, Ordering::SeqCst);
+    });
+    let started = Instant::now();
+    assert_eq!(auth::browser_sign_in_with("organizations", CLIENT, &["User.Read"], &|_| true, &cancel), Err(SignInError::Cancelled));
+    assert!(started.elapsed() < Duration::from_secs(5));
 
     // The refresh token, kept encrypted, gives Graph's tokens; a refused one is asked for again once.
     let store = temp_store("mock");

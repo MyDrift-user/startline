@@ -24,6 +24,8 @@ pub enum Problem {
 #[derive(Default)]
 pub struct M365Ui {
     signing_in: bool,
+    /// Ends a browser sign-in the person gave up on.
+    cancel: Arc<std::sync::atomic::AtomicBool>,
     signed: Arc<Mutex<Option<Result<String, SignInError>>>>,
     pub problem: Option<Problem>,
     /// Who's signed in, or why Graph wouldn't say: asked once per session and after the features change.
@@ -160,10 +162,12 @@ impl Menu {
         self.m365_ui.problem = None;
         self.m365_ui.copied = false;
         let hwnd = crate::platform::window_by_title(tr(crate::customize::WINDOW_TITLE)).unwrap_or_else(|| self.shared.window_id());
-        let (cfg, slot, ctx) = (self.cfg.clone(), self.m365_ui.signed.clone(), ctx.clone());
+        // A flag of its own for each attempt, so cancelling one never touches the next.
+        self.m365_ui.cancel = Arc::default();
+        let (cfg, slot, ctx, cancel) = (self.cfg.clone(), self.m365_ui.signed.clone(), ctx.clone(), self.m365_ui.cancel.clone());
         std::thread::spawn(move || {
             crate::platform::com_init();
-            *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(super::sign_in(hwnd, &cfg, &Store::app()));
+            *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(super::sign_in(hwnd, &cfg, &Store::app(), &cancel));
             ctx.request_repaint();
         });
     }
@@ -210,11 +214,11 @@ fn value_line(ui: &mut Ui, title: &str, about: &str, typed: &mut Option<String>,
             let response = text_box(ui, None, TextEdit::singleline(text).hint_text(hint).desired_width(300.0));
             let trimmed = text.trim().to_string();
             let wrong = !trimmed.is_empty() && !valid(&trimmed);
-            // Always there, so the box never moves: shown only while what's typed can't be used.
-            let (rect, _) = ui.allocate_exact_size(vec2(16.0, 16.0), Sense::hover());
+            // Inside the box at its end, so nothing moves: shown only while what's typed can't be used.
             if wrong {
-                ui.painter().text(rect.center(), Align2::CENTER_CENTER, WARNING, icon_font(13.0), warning_color());
-                ui.interact(rect, ui.scope_id().with(title), Sense::hover()).on_hover_text(invalid);
+                let spot = Rect::from_center_size(pos2(response.rect.right() - 14.0, response.rect.center().y), vec2(18.0, 18.0));
+                ui.painter().text(spot.center(), Align2::CENTER_CENTER, WARNING, icon_font(13.0), warning_color());
+                ui.interact(spot, ui.scope_id().with(title), Sense::hover()).on_hover_text(invalid);
             }
             let leave = response.lost_focus();
             if leave && !wrong && trimmed != saved {
@@ -275,7 +279,10 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
                     ui.add_enabled(false, Button::new(tr("Sign in")));
                 }
                 State::SigningIn => {
-                    ui.add_enabled(false, Button::new(tr("Sign in")));
+                    // The browser was closed, or the wrong one opened: no five minutes of waiting.
+                    if ui.button(tr("Cancel")).clicked() {
+                        menu.m365_ui.cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+                    }
                 }
                 State::SignedOut | State::Failed(_) => {
                     if ui.button(tr("Sign in")).clicked() {
