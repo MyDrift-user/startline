@@ -117,6 +117,8 @@ pub fn events_between(ics: &str, from: i64, to: i64, to_local: &dyn Fn(i64) -> W
             (icalendar::DatePerhapsTime::DateTime(a), Some(icalendar::DatePerhapsTime::DateTime(b))) => (naive(&b) - naive(a)).num_seconds().max(0),
             _ => event.property_value("DURATION").and_then(|d| d.parse::<jiff::SignedDuration>().ok()).map_or(0, |d| d.as_secs().max(0)),
         };
+        // A year at most: a file can say anything, and a length past what dates can hold would end the program.
+        let length = length.clamp(0, 366 * 86_400);
         let Ok(set) = event.get_recurrence() else { continue };
         let uid = event.get_uid().unwrap_or("").to_string();
         let replaced = event.properties().contains_key("RECURRENCE-ID");
@@ -197,24 +199,42 @@ pub(crate) fn read_sealed<T: serde::de::DeserializeOwned + Default>(path: &std::
 
 pub(crate) fn write_sealed<T: serde::Serialize>(path: &std::path::Path, value: &T) {
     if let Some(sealed) = serde_json::to_vec(value).ok().and_then(|plain| crate::m365::auth::protect(&plain)) {
-        let _ = std::fs::write(path, sealed);
+        crate::config::write_atomic(path, &sealed);
     }
 }
 
-/// The password kept for a calendar's address.
+const SECRET_KIND: &str = "calendar";
+
+/// Passwords an older copy kept in a file of its own move into Credential Manager, once.
+fn migrate_passwords() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| crate::secrets::migrate_sealed_file(&secrets_file(), SECRET_KIND));
+}
+
+/// The password kept for a calendar's address, in Credential Manager.
 fn password(url: &str) -> Option<String> {
-    read_sealed::<HashMap<String, String>>(&secrets_file()).remove(url)
+    migrate_passwords();
+    crate::secrets::get(SECRET_KIND, url)
 }
 
 /// Keeps a calendar's password, or forgets it when empty.
 pub fn set_password(url: &str, password: &str) {
-    let mut all: HashMap<String, String> = read_sealed(&secrets_file());
-    if password.is_empty() {
-        all.remove(url);
-    } else {
-        all.insert(url.to_string(), password.to_string());
+    migrate_passwords();
+    crate::secrets::set(SECRET_KIND, url, password);
+}
+
+/// Whether a password, key or token may go to this address: only encrypted, or to this PC itself.
+pub(crate) fn safe_for_password(url: &str) -> bool {
+    let lower = url.to_ascii_lowercase();
+    let host = lower.strip_prefix("http://").map(|rest| rest.split(['/', '?', '#']).next().unwrap_or(""));
+    match host {
+        None => true,
+        Some(host) => {
+            let name = host.rsplit_once('@').map_or(host, |(_, h)| h);
+            let name = if name.starts_with('[') { name.split(']').next().map(|n| &n[1..]).unwrap_or("") } else { name.split(':').next().unwrap_or("") };
+            ["localhost", "127.0.0.1", "::1"].contains(&name)
+        }
     }
-    write_sealed(&secrets_file(), &all);
 }
 
 fn now() -> u64 {
@@ -230,6 +250,10 @@ fn local(secs: i64) -> When {
 fn fetch(feed: &Feed) -> Result<String, String> {
     let mut headers: Vec<(&str, String)> = vec![("Accept", "text/calendar".into())]; // i18n-ignore: an HTTP header
     if !feed.user.is_empty() {
+        let address = web_address(&feed.url);
+        if !safe_for_password(&address) {
+            return Err(crate::i18n::tr("A password is only sent to an https:// address.").into());
+        }
         let pair = format!("{}:{}", feed.user, password(&feed.url).unwrap_or_default());
         let mut encoded = crate::m365::auth::base64url(pair.as_bytes()).replace('-', "+").replace('_', "/");
         while encoded.len() % 4 != 0 {
@@ -252,7 +276,7 @@ impl Calendars {
     fn load(&self) {
         if !self.loaded.swap(true, std::sync::atomic::Ordering::SeqCst) {
             let files: Files = read_sealed(&store_file());
-            let mut state = self.state.lock().unwrap();
+            let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             state.files = files;
             state.around = None;
         }
@@ -263,7 +287,7 @@ impl Calendars {
     pub fn tick(&self, feeds: &[Feed], ctx: &egui::Context) {
         self.load();
         let today = Day::today();
-        let mut state = self.state.lock().unwrap();
+        let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let before = state.files.len();
         state.files.retain(|url, _| feeds.iter().any(|f| f.url == *url));
         let dropped = state.files.len() != before;
@@ -289,7 +313,7 @@ impl Calendars {
                 let answer = fetch(&feed);
                 (feed, answer)
             }).collect();
-            let mut state = shared.lock().unwrap();
+            let mut state = shared.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             for (feed, answer) in read {
                 match answer {
                     Ok(ics) => {
@@ -313,25 +337,25 @@ impl Calendars {
 
     /// Reads every calendar again now, as after one was added or its password changed.
     pub fn read_again(&self) {
-        let mut state = self.state.lock().unwrap();
+        let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         state.files.values_mut().for_each(|(read, _)| *read = 0);
         state.last_try = None;
     }
 
     /// The events on a day, all-day ones first.
     pub fn on(&self, day: Day) -> Vec<Event> {
-        let state = self.state.lock().unwrap();
+        let state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         state.events.iter().filter(|e| e.start.day <= day && (day < e.end.day || e.start.day == day || (!e.all_day && e.end.day == day && e.end.minute > 0))).cloned().collect()
     }
 
     pub fn problem(&self, url: &str) -> Option<String> {
-        self.state.lock().unwrap().problems.get(url).cloned()
+        self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner).problems.get(url).cloned()
     }
 
     /// For a picture: these events, as if a calendar had them.
     pub fn show(&self, events: Vec<Event>) {
         self.loaded.store(true, std::sync::atomic::Ordering::SeqCst);
-        let mut state = self.state.lock().unwrap();
+        let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         state.events = events;
         state.around = Some(Day::today());
         state.files.insert("demo".into(), (now(), String::new()));
@@ -339,7 +363,7 @@ impl Calendars {
 
     /// Forgets everything kept, on disk too: no calendar is subscribed any more.
     pub fn clear(&self) {
-        let mut state = self.state.lock().unwrap();
+        let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if !state.files.is_empty() {
             state.files.clear();
             state.events.clear();
@@ -405,5 +429,13 @@ END:VCALENDAR\r\n";
         assert_eq!(feed_of("|https://example.com/x.ics"), None);
         assert_eq!(web_address("webcal://example.com/h.ics"), "https://example.com/h.ics");
         assert_eq!(line_of(&feed_of("A|https://x.test/a.ics|me").unwrap()), "A|https://x.test/a.ics|me");
+        // A password never travels unencrypted, except to this PC.
+        assert!(safe_for_password("https://dav.example.com/cal"));
+        assert!(!safe_for_password("http://dav.example.com/cal"));
+        assert!(!safe_for_password("HTTP://localhost.evil.example/cal"));
+        assert!(!safe_for_password("http://localhost@evil.example/cal"));
+        assert!(safe_for_password("http://localhost:5232/cal"));
+        assert!(safe_for_password("http://user@127.0.0.1/cal"));
+        assert!(safe_for_password("http://[::1]:5232/"));
     }
 }
