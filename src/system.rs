@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU8, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
@@ -203,6 +203,11 @@ impl Shared {
             let scale = dpi_x as f32 / 96.0;
             let flags = if show { SWP_SHOWWINDOW } else { SWP_NOACTIVATE };
             let layer = if placement.on_top { HWND_TOPMOST } else { HWND_NOTOPMOST };
+            // Crossing to a monitor of another scale makes the window library resize the window for it. Done in the same
+            // move as our own size, which is already for that scale, it would be scaled twice: so it crosses over first.
+            if MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) != monitor {
+                let _ = SetWindowPos(hwnd, None, info.rcWork.left, info.rcWork.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
             if placement.taskbar {
                 // Where Windows' own Start menu would be: against this monitor's taskbar, at its start or its middle.
                 let rect = |r: RECT| [r.left, r.top, r.right, r.bottom];
@@ -256,6 +261,8 @@ impl Shared {
         set_window_alpha(hwnd, None);
         self.visible.store(true, Ordering::SeqCst);
         *self.opened_at.lock().unwrap() = Some(Instant::now());
+        // A centered taskbar's Start button moves as windows come and go: looked for again for the next time.
+        BUTTONS_STALE.store(true, Ordering::SeqCst);
         self.push(Command::Open(how));
         let started = Instant::now();
         self.place_window(true);
@@ -441,8 +448,9 @@ fn stroke(vk: u16, up: bool, scan: u16, extended: bool) -> INPUT {
     }
 }
 
-fn send_strokes(inputs: &[INPUT]) {
-    unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) };
+/// How many of them Windows took: fewer when it turned them away, as for a window with higher rights in front.
+fn send_strokes(inputs: &[INPUT]) -> usize {
+    unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) as usize }
 }
 
 /// Presses Start with another key for the window in front, as Windows' own shortcuts expect: Start + V for the
@@ -454,7 +462,7 @@ pub fn press_start_with(vk: u16) {
 
 fn press_keys(keys: &[(u16, bool)]) {
     let inputs: Vec<INPUT> = keys.iter().map(|&(vk, up)| stroke(vk, up, 0, false)).collect();
-    send_strokes(&inputs);
+    let _ = send_strokes(&inputs);
 }
 
 // ---- The Start key decision, kept free of Windows calls so it can be tested ----
@@ -546,6 +554,14 @@ impl WinKeyMachine {
             if is_modifier(vk) {
                 return decision;
             }
+            if vk == VK_S && self.consumed {
+                // S held down or tapped again: our search is open already, and Windows' own must not open behind it. A key
+                // held down repeats, so this keeps the Start press current too.
+                self.last_win_event = time;
+                self.swallow_up = Some(vk);
+                decision.swallow = true;
+                return decision;
+            }
             if vk == VK_S && take_search && !shift && !ctrl_or_alt && !self.consumed {
                 self.consumed = true;
                 self.swallow_up = Some(vk);
@@ -556,6 +572,22 @@ impl WinKeyMachine {
             }
         }
         decision
+    }
+
+    /// A key another program sent, such as a remapper turning Start + X into something else, or a program that keeps
+    /// Start + E for itself and sends keys of its own instead. It tells what became of the person's keys, and is never
+    /// held back: a key sent while Start is down makes it a shortcut, a Start release sent means Start is up.
+    pub fn on_injected_key(&mut self, vk: u16, down: bool, time: u32) {
+        if vk == VK_LWIN.0 || vk == VK_RWIN.0 {
+            if !down {
+                self.win_down = false;
+            }
+            return;
+        }
+        let current = time.wrapping_sub(self.last_win_event) <= WIN_KEY_STALE_MS;
+        if down && self.win_down && current && !self.consumed && !is_modifier(vk) {
+            self.shortcut = true;
+        }
     }
 
     /// The screen went to the lock screen, a UAC prompt or Ctrl+Alt+Del. Keys let go there never
@@ -603,8 +635,88 @@ static DESKTOP_SWITCHED: AtomicBool = AtomicBool::new(false);
 static LOOK_CHANGED: AtomicBool = AtomicBool::new(false);
 /// The message Explorer sends every top-level window when it has made a new taskbar.
 static TASKBAR_CREATED: AtomicU32 = AtomicU32::new(0);
-/// The taskbar was made again, so the Start and search buttons are somewhere new.
-static BUTTONS_STALE: AtomicBool = AtomicBool::new(false);
+/// The Start and search buttons may be somewhere new: the taskbar was made again, the monitors or settings changed, or
+/// the menu opened. True at first, so they are looked for at once.
+static BUTTONS_STALE: AtomicBool = AtomicBool::new(true);
+
+/// The keyboard and mouse hooks, kept so they can be taken off and put on again.
+static KEYBOARD_HOOK: AtomicIsize = AtomicIsize::new(0);
+static MOUSE_HOOK: AtomicIsize = AtomicIsize::new(0);
+/// The thread the hooks run on, which does nothing else.
+static HOOK_THREAD: AtomicU32 = AtomicU32::new(0);
+/// When either hook was last called, in GetTickCount time.
+static HOOK_CALLED: AtomicU32 = AtomicU32::new(0);
+const WM_APP_REHOOK: u32 = WM_APP + 5;
+/// Input this much newer than the hooks' last call means Windows took them off, as it does without a word when a hook
+/// once answers too slowly.
+const HOOK_SILENT_MS: u32 = 2000;
+
+/// Whether the hooks were lost: input came that neither hook was called for. Asked once per loss: after hooking again,
+/// input that never reaches the hooks (a window with higher rights in front) asks again only once a hook was called
+/// since. Hooking again on a guess would put Startline ahead of remote desktops and VMs that hook the Start key too.
+fn hooks_lost(last_input: u32, hook_called: u32, called_at_rehook: Option<u32>) -> bool {
+    last_input.wrapping_sub(hook_called) as i32 > HOOK_SILENT_MS as i32 && called_at_rehook != Some(hook_called)
+}
+
+/// Asks the hook thread to take both hooks off and put them on again.
+fn rehook() {
+    let thread = HOOK_THREAD.load(Ordering::SeqCst);
+    if thread != 0 {
+        let _ = unsafe { PostThreadMessageW(thread, WM_APP_REHOOK, WPARAM(0), LPARAM(0)) };
+    }
+}
+
+fn install_hooks() {
+    unsafe {
+        let instance = GetModuleHandleW(None).map(|m| HINSTANCE(m.0)).unwrap_or_default();
+        for (slot, kind, proc) in [(&KEYBOARD_HOOK, WH_KEYBOARD_LL, keyboard_proc as HookProc), (&MOUSE_HOOK, WH_MOUSE_LL, mouse_proc as HookProc)] {
+            let old = slot.swap(0, Ordering::SeqCst);
+            if old != 0 {
+                let _ = UnhookWindowsHookEx(HHOOK(old as *mut c_void));
+            }
+            let new = SetWindowsHookExW(kind, Some(proc), Some(instance), 0).map_or(0, |hook| hook.0 as isize);
+            slot.store(new, Ordering::SeqCst);
+        }
+    }
+}
+
+type HookProc = unsafe extern "system" fn(i32, WPARAM, LPARAM) -> LRESULT;
+
+/// Runs the keyboard and mouse hooks and nothing else, so Windows always gets its answer in time.
+fn hook_thread() {
+    unsafe {
+        // The keyboard must never lag because the machine is busy.
+        let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+        let mut message = MSG::default();
+        // Makes the thread's message queue, so it can be asked to hook again.
+        let _ = PeekMessageW(&mut message, None, 0, 0, PM_NOREMOVE);
+        HOOK_CALLED.store(windows::Win32::System::SystemInformation::GetTickCount(), Ordering::SeqCst);
+        install_hooks();
+        HOOK_THREAD.store(GetCurrentThreadId(), Ordering::SeqCst);
+        while GetMessageW(&mut message, None, 0, 0).as_bool() {
+            if message.hwnd.is_invalid() && message.message == WM_APP_REHOOK {
+                install_hooks();
+            }
+        }
+    }
+}
+
+/// Puts the hooks on again when input came that they never heard of.
+fn check_hooks(called_at_rehook: &mut Option<u32>) {
+    let mut input = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+    if !unsafe { GetLastInputInfo(&mut input) }.as_bool() {
+        return;
+    }
+    let called = HOOK_CALLED.load(Ordering::SeqCst);
+    let missing = KEYBOARD_HOOK.load(Ordering::SeqCst) == 0 || MOUSE_HOOK.load(Ordering::SeqCst) == 0;
+    if HOOK_THREAD.load(Ordering::SeqCst) != 0 && (missing || hooks_lost(input.dwTime, called, *called_at_rehook)) {
+        *called_at_rehook = Some(called);
+        if let Some(shared) = SHARED.get() {
+            log_if_testing(shared, "hooks lost: hooking again"); // i18n-ignore: test log
+        }
+        rehook();
+    }
+}
 
 /// Whether Windows' look changed since the last time this was asked.
 pub fn take_look_changed() -> bool {
@@ -613,7 +725,7 @@ pub fn take_look_changed() -> bool {
 
 /// The Start key state, with anything held before a desktop switch forgotten.
 fn machine() -> std::sync::MutexGuard<'static, Option<WinKeyMachine>> {
-    let mut guard = MACHINE.lock().unwrap();
+    let mut guard = MACHINE.lock().unwrap_or_else(PoisonError::into_inner);
     let machine = guard.get_or_insert_with(WinKeyMachine::default);
     if DESKTOP_SWITCHED.swap(false, Ordering::SeqCst) {
         machine.forget_held_keys();
@@ -647,19 +759,23 @@ fn log_if_testing(shared: &Shared, line: &str) {
 
 unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     unsafe {
+        HOOK_CALLED.store(windows::Win32::System::SystemInformation::GetTickCount(), Ordering::Relaxed);
         if code as u32 == HC_ACTION {
             let info = &*(lparam.0 as *const KBDLLHOOKSTRUCT);
             let shared = SHARED.get();
             let injected = info.flags.0 & LLKHF_INJECTED.0 != 0;
             let accept_injected = shared.is_some_and(|s| s.accept_injected.load(Ordering::Relaxed));
             let own_keys = info.dwExtraInfo == OWN_KEYS;
-            if let (Some(shared), true) = (shared, !own_keys && (!injected || accept_injected)) {
+            if let (Some(shared), false) = (shared, own_keys) {
                 let take_start = shared.take_start.load(Ordering::Relaxed);
                 let take_search = shared.take_search.load(Ordering::Relaxed);
-                if take_start || take_search {
-                    let down = wparam.0 as u32 == WM_KEYDOWN || wparam.0 as u32 == WM_SYSKEYDOWN;
+                let down = wparam.0 as u32 == WM_KEYDOWN || wparam.0 as u32 == WM_SYSKEYDOWN;
+                let vk = info.vkCode as u16;
+                if (take_start || take_search) && injected && !accept_injected {
+                    // Another program's keys only tell what became of the person's: never held back.
+                    machine().as_mut().unwrap().on_injected_key(vk, down, info.time);
+                } else if take_start || take_search {
                     let held = |vk: VIRTUAL_KEY| GetAsyncKeyState(vk.0 as i32) as u16 & 0x8000 != 0;
-                    let vk = info.vkCode as u16;
                     let decision = machine().as_mut().unwrap().on_key(
                         vk,
                         down,
@@ -676,9 +792,15 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
                             held(VK_CONTROL) || held(VK_MENU)
                         ));
                     }
+                    let mut held_back = decision.swallow;
                     if decision.masked_release {
                         // One SendInput, so nothing can come between the mask key and the release.
-                        press_keys(&[(MASK_KEY, false), (MASK_KEY, true), (vk, true)]);
+                        let extended = info.flags.0 & LLKHF_EXTENDED.0 != 0;
+                        let strokes = [stroke(MASK_KEY, false, 0, false), stroke(MASK_KEY, true, 0, false), stroke(vk, true, info.scanCode as u16, extended)];
+                        if send_strokes(&strokes) != strokes.len() {
+                            // Windows turned them away: the real release goes on, so Start isn't left held down.
+                            held_back = false;
+                        }
                     }
                     if decision.open_native {
                         send_job(Job::OpenNative);
@@ -688,7 +810,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
                         Some(Opened::Search) => send_job(Job::Open),
                         None => {}
                     }
-                    if decision.swallow {
+                    if held_back {
                         return LRESULT(1);
                     }
                 }
@@ -700,6 +822,7 @@ unsafe extern "system" fn keyboard_proc(code: i32, wparam: WPARAM, lparam: LPARA
 
 unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     unsafe {
+        HOOK_CALLED.store(windows::Win32::System::SystemInformation::GetTickCount(), Ordering::Relaxed);
         if code as u32 == HC_ACTION {
             let message = wparam.0 as u32;
             if matches!(message, WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN | WM_MOUSEWHEEL | WM_MOUSEHWHEEL) {
@@ -713,8 +836,8 @@ unsafe extern "system" fn mouse_proc(code: i32, wparam: WPARAM, lparam: LPARAM) 
                     // Explorer never sees a click on the Start or search button, so neither Windows menu starts.
                     if message == WM_LBUTTONDOWN {
                         let target = taskbar_target(
-                            &shared.start_buttons.lock().unwrap(),
-                            &shared.search_buttons.lock().unwrap(),
+                            &shared.start_buttons.lock().unwrap_or_else(PoisonError::into_inner),
+                            &shared.search_buttons.lock().unwrap_or_else(PoisonError::into_inner),
                             info.pt,
                             shared.take_start.load(Ordering::Relaxed),
                             shared.take_search.load(Ordering::Relaxed),
@@ -861,7 +984,7 @@ unsafe extern "system" fn system_wndproc(hwnd: HWND, message: u32, wparam: WPARA
         let taskbar_created = TASKBAR_CREATED.load(Ordering::SeqCst);
         if taskbar_created != 0 && message == taskbar_created {
             remove_tray(hwnd);
-            let added = add_tray(hwnd);
+            let added = add_tray_or_retry(hwnd);
             if let Some(shared) = shared {
                 log_if_testing(shared, &format!("taskbar made again: tray icon added={added}")); // i18n-ignore: test log
             }
@@ -878,6 +1001,9 @@ unsafe extern "system" fn system_wndproc(hwnd: HWND, message: u32, wparam: WPARA
             // place again, even while it's open.
             WM_SETTINGCHANGE | WM_THEMECHANGED | WM_DWMCOLORIZATIONCOLORCHANGED | WM_DISPLAYCHANGE => {
                 LOOK_CHANGED.store(true, Ordering::SeqCst);
+                if message == WM_SETTINGCHANGE || message == WM_DISPLAYCHANGE {
+                    BUTTONS_STALE.store(true, Ordering::SeqCst);
+                }
                 if let Some(ctx) = shared.and_then(|s| s.ctx.get()) {
                     ctx.request_repaint();
                 }
@@ -885,6 +1011,23 @@ unsafe extern "system" fn system_wndproc(hwnd: HWND, message: u32, wparam: WPARA
             }
             WM_WTSSESSION_CHANGE => {
                 DESKTOP_SWITCHED.store(true, Ordering::SeqCst);
+                // Windows may have taken the hooks off while the session was away.
+                if wparam.0 == SESSION_UNLOCK {
+                    rehook();
+                }
+                return LRESULT(0);
+            }
+            WM_POWERBROADCAST => {
+                // Back from sleep: the same.
+                if wparam.0 == RESUMED_AUTOMATIC || wparam.0 == RESUMED_BY_PERSON {
+                    rehook();
+                }
+                return LRESULT(1);
+            }
+            WM_TIMER if wparam.0 == TRAY_TIMER => {
+                if add_tray(hwnd) || TRAY_TRIES.fetch_add(1, Ordering::SeqCst) >= TRAY_MAX_TRIES {
+                    let _ = KillTimer(Some(hwnd), TRAY_TIMER);
+                }
                 return LRESULT(0);
             }
             // Sent by a second launch of the program.
@@ -990,12 +1133,37 @@ fn add_tray(hwnd: HWND) -> bool {
         uID: TRAY_ID,
         uFlags: NIF_ICON | NIF_MESSAGE | NIF_TIP,
         uCallbackMessage: WM_APP_TRAY,
-        hIcon: make_tray_icon(),
+        hIcon: tray_icon(),
         ..Default::default()
     };
     let tip = platform::wide("Startline"); // i18n-ignore: the app's name
     data.szTip[..tip.len()].copy_from_slice(&tip);
     unsafe { Shell_NotifyIconW(NIM_ADD, &data) }.as_bool()
+}
+
+const TRAY_TIMER: usize = 1;
+const TRAY_MAX_TRIES: u32 = 10;
+static TRAY_TRIES: AtomicU32 = AtomicU32::new(0);
+
+/// Puts the tray icon in, and when Explorer isn't ready for it yet, tries again every second for a while.
+fn add_tray_or_retry(hwnd: HWND) -> bool {
+    let added = add_tray(hwnd);
+    if !added {
+        TRAY_TRIES.store(0, Ordering::SeqCst);
+        unsafe { SetTimer(Some(hwnd), TRAY_TIMER, 1000, None) };
+    }
+    added
+}
+
+/// Windows' session and power messages this file listens for.
+const SESSION_UNLOCK: usize = 0x8;
+const RESUMED_BY_PERSON: usize = 0x7;
+const RESUMED_AUTOMATIC: usize = 0x12;
+
+/// The tray icon, made once: Explorer copies it each time it is added.
+fn tray_icon() -> HICON {
+    static ICON: OnceLock<isize> = OnceLock::new();
+    HICON(*ICON.get_or_init(|| make_tray_icon().0 as isize) as *mut c_void)
 }
 
 fn make_tray_icon() -> HICON {
@@ -1008,24 +1176,31 @@ fn make_tray_icon() -> HICON {
         let color = CreateBitmap(SIZE as i32, SIZE as i32, 1, 32, Some(bgra.as_ptr() as *const c_void));
         let mono = CreateBitmap(SIZE as i32, SIZE as i32, 1, 1, Some(mask.as_ptr() as *const c_void));
         let info = ICONINFO { fIcon: TRUE, xHotspot: 0, yHotspot: 0, hbmMask: mono, hbmColor: color };
-        CreateIconIndirect(&info).unwrap_or_default()
+        let icon = CreateIconIndirect(&info).unwrap_or_default();
+        // The icon has copies of both pictures.
+        let _ = DeleteObject(color.into());
+        let _ = DeleteObject(mono.into());
+        icon
     }
 }
 
-/// Keeps the Start button positions current. On a centered taskbar the button moves as
-/// windows open, so it looks often while the pointer is on the taskbar and rarely otherwise.
+/// Keeps the Start button positions current, and the hooks on. On a centered taskbar the button moves as windows open,
+/// so it looks while the pointer is on the taskbar, which it is before any click there, and when told the buttons may
+/// have moved. With neither Start nor search taken over it only checks the hooks, every few seconds.
 fn watch_start_buttons(shared: Arc<Shared>) {
     let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-    let Ok(automation) = (unsafe { CoCreateInstance::<_, IUIAutomation>(&CUIAutomation, None, CLSCTX_INPROC_SERVER) }) else {
-        return;
-    };
-    let mut last_full = Instant::now() - Duration::from_secs(3600);
+    let automation = unsafe { CoCreateInstance::<_, IUIAutomation>(&CUIAutomation, None, CLSCTX_INPROC_SERVER) }.ok();
+    let mut called_at_rehook = None;
     loop {
-        std::thread::sleep(Duration::from_millis(300));
+        check_hooks(&mut called_at_rehook);
         let (take_start, take_search) = (shared.take_start.load(Ordering::Relaxed), shared.take_search.load(Ordering::Relaxed));
-        if !take_start && !take_search {
+        let Some(automation) = automation.as_ref().filter(|_| take_start || take_search) else {
+            // Looked for as soon as either is taken over again.
+            BUTTONS_STALE.store(true, Ordering::SeqCst);
+            std::thread::sleep(Duration::from_secs(2));
             continue;
-        }
+        };
+        std::thread::sleep(Duration::from_millis(300));
         let bars = taskbars();
         let mut cursor = POINT::default();
         let _ = unsafe { GetCursorPos(&mut cursor) };
@@ -1034,11 +1209,10 @@ fn watch_start_buttons(shared: Arc<Shared>) {
             let _ = unsafe { GetWindowRect(*bar, &mut rect) };
             cursor.x >= rect.left && cursor.x < rect.right && cursor.y >= rect.top && cursor.y < rect.bottom
         });
-        if hovering || last_full.elapsed() > Duration::from_secs(5) || BUTTONS_STALE.swap(false, Ordering::SeqCst) {
-            last_full = Instant::now();
-            let starts = if take_start { find_start_buttons(&automation, &bars) } else { Vec::new() };
+        if BUTTONS_STALE.swap(false, Ordering::SeqCst) || hovering {
+            let starts = if take_start { find_start_buttons(automation, &bars) } else { Vec::new() };
             *shared.start_buttons.lock().unwrap() = starts;
-            let searches = if take_search { find_search_buttons(&automation, &bars) } else { Vec::new() };
+            let searches = if take_search { find_search_buttons(automation, &bars) } else { Vec::new() };
             *shared.search_buttons.lock().unwrap() = searches;
         }
     }
@@ -1121,14 +1295,13 @@ pub fn start(shared: Arc<Shared>, hooks: bool) {
     let worker = shared.clone();
     let _ = std::thread::Builder::new().name("window".into()).spawn(move || window_thread(worker, incoming));
     if hooks {
+        let _ = std::thread::Builder::new().name("hooks".into()).spawn(hook_thread);
         let watcher = shared.clone();
         let _ = std::thread::Builder::new().name("start-button".into()).spawn(move || watch_start_buttons(watcher));
     }
     std::thread::Builder::new()
         .name("system".into())
         .spawn(move || unsafe {
-            // The keyboard must never lag because the machine is busy.
-            let _ = SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
             platform::com_init();
             let instance = GetModuleHandleW(None).map(|m| HINSTANCE(m.0)).unwrap_or_default();
             let class = WNDCLASSW {
@@ -1156,11 +1329,7 @@ pub fn start(shared: Arc<Shared>, hooks: bool) {
                 TASKBAR_CREATED.store(taskbar_created, Ordering::SeqCst);
                 let _ = ChangeWindowMessageFilterEx(window, taskbar_created, MSGFLT_ALLOW, None);
             }
-            let _ = add_tray(window);
-            if hooks {
-                let _ = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), Some(instance), 0);
-                let _ = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), Some(instance), 0);
-            }
+            let _ = add_tray_or_retry(window);
             let _ = SetWinEventHook(
                 EVENT_SYSTEM_FOREGROUND,
                 EVENT_SYSTEM_FOREGROUND,
@@ -1421,6 +1590,59 @@ mod tests {
         let up = tap(&mut m, WIN, false);
         assert!(up.swallow && up.masked_release, "Windows must not open its menu on the release either");
         assert_eq!(up.open, None);
+    }
+
+    #[test]
+    fn s_held_or_tapped_again_never_reaches_windows_search() {
+        let mut m = WinKeyMachine::default();
+        m.on_key(WIN, true, false, false, true, true, 0);
+        assert_eq!(m.on_key(VK_S, true, false, false, true, true, 10).open, Some(Opened::Search));
+        // Held down for longer than a lone Start press may go unseen: every repeat is kept back, none opens again.
+        for time in (40..5000).step_by(33) {
+            let repeat = m.on_key(VK_S, true, false, false, true, true, time);
+            assert!(repeat.swallow, "repeat at {time}");
+            assert_eq!(repeat.open, None);
+        }
+        assert!(m.on_key(VK_S, false, false, false, true, true, 5000).swallow);
+        let again = m.on_key(VK_S, true, false, false, true, true, 5100);
+        assert!(again.swallow && again.open.is_none(), "tapped again while Start is still down");
+        assert!(m.on_key(VK_S, false, false, false, true, true, 5150).swallow);
+        let up = m.on_key(WIN, false, false, false, true, true, 5200);
+        assert!(up.swallow && up.masked_release && up.open.is_none());
+        assert_eq!(m.on_key(VK_S, true, false, false, true, true, 5300), PASS, "after Start's release an s is an s");
+    }
+
+    #[test]
+    fn another_programs_shortcut_keys_keep_the_menu_shut_and_pass() {
+        // A program ahead in the chain keeps the real E (Start + E for itself) and sends keys of its own.
+        let mut m = WinKeyMachine::default();
+        m.on_key(WIN, true, false, false, true, true, 0);
+        m.on_injected_key(E, true, 10);
+        m.on_injected_key(E, false, 20);
+        assert_eq!(m.on_key(WIN, false, false, false, true, true, 30), PASS, "a shortcut, not a lone Start press");
+        // A remapper sends Start's release itself: the real one that follows is not a lone press either.
+        m.on_key(WIN, true, false, false, true, true, 100);
+        m.on_injected_key(WIN, false, 110);
+        assert_eq!(m.on_key(WIN, false, false, false, true, true, 120), PASS);
+        // Sent modifiers alone are no shortcut, and the next lone press opens the menu again.
+        m.on_key(WIN, true, false, false, true, true, 200);
+        m.on_injected_key(VK_LCONTROL.0, true, 210);
+        assert_eq!(m.on_key(WIN, false, false, false, true, true, 220).open, Some(Opened::Menu));
+        // Keys sent with Start not down change nothing.
+        m.on_injected_key(E, true, 300);
+        m.on_key(WIN, true, false, false, true, true, 310);
+        assert_eq!(m.on_key(WIN, false, false, false, true, true, 320).open, Some(Opened::Menu));
+    }
+
+    #[test]
+    fn lost_hooks_are_put_on_again_once_per_loss() {
+        assert!(!hooks_lost(1000, 900, None), "the hook was called for this input");
+        assert!(!hooks_lost(1000, 1005, None), "called after the input's time");
+        assert!(!hooks_lost(2900, 1000, None), "within the grace");
+        assert!(hooks_lost(3100, 1000, None));
+        assert!(!hooks_lost(9000, 1000, Some(1000)), "hooked again already, and not called since");
+        assert!(hooks_lost(9000, 4000, Some(1000)), "called since, then lost again");
+        assert!(hooks_lost(500, u32::MAX - 2000, None), "across GetTickCount wrapping");
     }
 
     #[test]
