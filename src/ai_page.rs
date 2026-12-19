@@ -98,34 +98,35 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
                     detail = crate::trf!("{detail}, searches the web", detail = detail);
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    // Three slots of one width each, so the icons of every row line up whatever a row has.
-                    const SLOT: [f32; 2] = [24.0, 24.0];
-                    let icon = |glyph: char, color: Color32| RichText::new(glyph.to_string()).font(icon_font(12.0)).color(color);
+                    // Three slots of one size each, so the icons of every row line up whatever a row has.
+                    let slot = |ui: &mut Ui, glyph: Option<char>, color: Color32, button: bool, tip: &str| -> bool {
+                        let (rect, response) = ui.allocate_exact_size(vec2(24.0, 24.0), if button { Sense::click() } else { Sense::hover() });
+                        let Some(glyph) = glyph else { return false };
+                        if button && response.hovered() {
+                            ui.painter().rect_filled(rect, pal.radius.min(4), pal.hover);
+                        }
+                        ui.painter().text(rect.center(), Align2::CENTER_CENTER, glyph, icon_font(12.0), color);
+                        response.on_hover_text(tip).clicked()
+                    };
                     if profile.org {
-                        ui.add_sized(SLOT, Label::new(icon('\u{E72E}', pal.sub))).on_hover_text(tr("Set by your organization"));
-                    } else if ui.add_sized(SLOT, Button::new(icon('\u{E74D}', pal.text)).small()).on_hover_text(tr("Remove")).clicked() {
+                        slot(ui, Some('\u{E72E}'), pal.sub, false, tr("Set by your organization"));
+                    } else if slot(ui, Some('\u{E74D}'), pal.text, true, tr("Remove")) {
                         remove = Some(profile.name.clone());
                     }
                     let warning = match &profile.auth {
                         // The organization's endpoint takes the Microsoft 365 sign-in: there's no key to give.
                         Auth::Entra(_) => {
-                            let signed_in = crate::m365::signed_in(&menu.cfg);
-                            ui.add_sized(SLOT, Label::new(icon('\u{E77B}', pal.sub))).on_hover_text(tr("Signs in with your Microsoft 365 account"));
-                            (!signed_in).then(|| tr("Signs in with your Microsoft 365 account: sign in on the Microsoft 365 page first."))
+                            slot(ui, Some('\u{E77B}'), pal.sub, false, tr("Signs in with your Microsoft 365 account"));
+                            (!crate::m365::signed_in(&menu.cfg)).then(|| tr("Signs in with your Microsoft 365 account: sign in on the Microsoft 365 page first."))
                         }
                         Auth::Key => {
-                            if ui.add_sized(SLOT, Button::new(icon('\u{E8D7}', pal.text)).small()).on_hover_text(tr("API key")).clicked() {
+                            if slot(ui, Some('\u{E8D7}'), pal.text, true, tr("API key")) {
                                 menu.ai_key_edit = Some(crate::ai_page::KeyEdit { name: profile.name.clone(), key: String::new() });
                             }
                             ai::needs_key(profile).then(|| tr("No API key"))
                         }
                     };
-                    match warning {
-                        Some(why) => {
-                            ui.add_sized(SLOT, Label::new(icon('\u{E7BA}', crate::m365::page::warning_color()))).on_hover_text(why);
-                        }
-                        None => ui.add_space(SLOT[0] + ui.spacing().item_spacing.x),
-                    }
+                    slot(ui, warning.map(|_| '\u{E7BA}'), crate::m365::page::warning_color(), false, warning.unwrap_or(""));
                     ui.add(Label::new(RichText::new(detail).size(12.0).color(pal.sub)).truncate());
                 });
             });

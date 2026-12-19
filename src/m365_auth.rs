@@ -6,6 +6,7 @@ use super::graph::{GraphError, http};
 use crate::i18n::tr;
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 // ---- Keeping secrets ----
@@ -260,12 +261,12 @@ fn percent_decode(text: &str) -> String {
 }
 
 /// Signs in through the system browser. Gives the tokens; waits at most five minutes for the person.
-pub fn browser_sign_in(tenant: &str, client_id: &str, scopes: &[&str]) -> Result<Granted, SignInError> {
-    browser_sign_in_with(tenant, client_id, scopes, &|address| crate::platform::shell_open("", address, ""))
+pub fn browser_sign_in(tenant: &str, client_id: &str, scopes: &[&str], cancel: &AtomicBool) -> Result<Granted, SignInError> {
+    browser_sign_in_with(tenant, client_id, scopes, &|address| crate::platform::shell_open("", address, ""), cancel)
 }
 
-/// The same, with `open` standing in for the browser.
-pub fn browser_sign_in_with(tenant: &str, client_id: &str, scopes: &[&str], open: &dyn Fn(&str) -> bool) -> Result<Granted, SignInError> {
+/// The same, with `open` standing in for the browser. `cancel` ends the wait, as when the person gave up on it.
+pub fn browser_sign_in_with(tenant: &str, client_id: &str, scopes: &[&str], open: &dyn Fn(&str) -> bool, cancel: &AtomicBool) -> Result<Granted, SignInError> {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| SignInError::Failed(e.to_string()))?;
     let port = listener.local_addr().map_err(|e| SignInError::Failed(e.to_string()))?.port();
     let redirect = format!("http://localhost:{port}");
@@ -297,7 +298,7 @@ pub fn browser_sign_in_with(tenant: &str, client_id: &str, scopes: &[&str], open
                 }
                 let _ = write!(stream, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"); // i18n-ignore: an HTTP answer
             }
-            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock && started.elapsed() < Duration::from_secs(300) => std::thread::sleep(Duration::from_millis(200)),
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock && started.elapsed() < Duration::from_secs(300) && !cancel.load(Ordering::SeqCst) => std::thread::sleep(Duration::from_millis(200)),
             Err(_) => return Err(SignInError::Cancelled),
         }
     };

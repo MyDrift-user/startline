@@ -445,7 +445,7 @@ pub fn forget_everything(cfg: &mut Config, store: &Store) {
 }
 
 /// Signs in: through Windows's account broker over the window `hwnd`, else through the browser. The account's id.
-pub fn sign_in(hwnd: isize, cfg: &Config, store: &Store) -> Result<String, SignInError> {
+pub fn sign_in(hwnd: isize, cfg: &Config, store: &Store, cancel: &std::sync::atomic::AtomicBool) -> Result<String, SignInError> {
     let client = client_id(cfg).ok_or_else(|| SignInError::Failed(crate::i18n::tr("No app registration").into()))?;
     let (tenant, scopes) = (tenant(cfg), scopes(cfg));
     match auth::broker_sign_in(hwnd, &tenant, &client, &scopes) {
@@ -460,7 +460,7 @@ pub fn sign_in(hwnd: isize, cfg: &Config, store: &Store) -> Result<String, SignI
         Err(error) => crate::log::info(&format!("the account broker didn't sign in ({}), trying the browser", match error { SignInError::NoBroker => "not available", _ => "failed" })), // i18n-ignore: a log line
         Ok(_) => {}
     }
-    let granted = auth::browser_sign_in(&tenant, &client, &scopes)?;
+    let granted = auth::browser_sign_in(&tenant, &client, &scopes, cancel)?;
     let bearer = format!("Bearer {}", granted.access);
     let (status, body) = graph::http("GET", &format!("{}{}", graph::graph_base(), graph::ME_PATH), &[("Authorization", bearer.as_str())], None).map_err(SignInError::Failed)?; // i18n-ignore: an HTTP header
     let me = graph::parse_me(&body).filter(|_| (200..300).contains(&status)).ok_or_else(|| SignInError::Failed(crate::i18n::tr("Microsoft didn't say who signed in.").into()))?;
