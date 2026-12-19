@@ -2,7 +2,7 @@
 
 What changed for people using Startline, compared with the version before. A release's notes on GitHub are its section here.
 
-## Unreleased
+## 0.0.4
 
 ### Microsoft 365
 - The app registration and the tenant can be entered under Settings > Microsoft 365 > Advanced. A fixed M365ClientId or M365TenantId policy still wins and locks them; a policy default, the installer's or the one built in is used while they're empty. Changing either signs the account out cleanly first
