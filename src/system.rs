@@ -1334,6 +1334,8 @@ pub fn start(shared: Arc<Shared>, hooks: bool) {
                 TASKBAR_CREATED.store(taskbar_created, Ordering::SeqCst);
                 let _ = ChangeWindowMessageFilterEx(window, taskbar_created, MSGFLT_ALLOW, None);
             }
+            // A second launch opens this copy's menu, also when this copy runs with administrator rights and it doesn't.
+            let _ = ChangeWindowMessageFilterEx(window, WM_APP_OPEN_MENU, MSGFLT_ALLOW, None);
             let _ = add_tray_or_retry(window);
             let _ = SetWinEventHook(
                 EVENT_SYSTEM_FOREGROUND,

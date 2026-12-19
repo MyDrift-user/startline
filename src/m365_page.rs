@@ -145,7 +145,8 @@ impl Menu {
                 self.m365_ui.shown = Some(answer);
             }
         }
-        if super::feature_on(&self.cfg, Feature::Calendar) {
+        // Read and redrawn only while the menu shows: out of sight it neither wakes up nor asks Microsoft.
+        if super::feature_on(&self.cfg, Feature::Calendar) && self.shared.visible.load(std::sync::atomic::Ordering::SeqCst) {
             let session = self.m365.clone();
             self.calendar.tick(session.as_ref(), ctx);
         }
@@ -318,7 +319,8 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
     heading(ui, tr("Advanced"), pal);
     let (mut client, mut tenant) = (None, None);
     card(ui, pal, |ui| {
-        let fallback_client = super::fallback_client_id().unwrap_or_default();
+        // What's used while the box is empty, or else the shape of what goes in.
+        let fallback_client = super::fallback_client_id().unwrap_or_else(|| "00000000-0000-0000-0000-000000000000".into());
         let fallback_tenant = super::fallback_tenant();
         let any = if fallback_tenant == super::ANY_TENANT { tr("Any work or school account").to_string() } else { fallback_tenant };
         client = policy.lock(ui, &["M365ClientId"], |ui| {

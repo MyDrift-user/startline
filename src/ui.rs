@@ -1208,7 +1208,11 @@ impl Menu {
         self.shared.take_search.store(self.cfg.take_over_search, Ordering::Relaxed);
         if !first {
             self.changed_at = Some(Instant::now());
-            self.index_dirty_at = Some(Instant::now());
+            // Only what the index is made from reads the disks again: opening an app changes the settings too.
+            let index_of = |c: &Config| (c.roots.clone(), c.exclude.clone(), c.excluded_paths.clone(), c.excluded_exts.clone(), c.skip_patterns.clone(), c.skip_attrs(), c.index_local, c.auto_network, c.auto_removable);
+            if self.applied.as_ref().is_some_and(|before| index_of(before) != index_of(&self.cfg)) {
+                self.index_dirty_at = Some(Instant::now());
+            }
             if !self.query.is_empty() {
                 self.assemble_rows();
             }
@@ -1539,7 +1543,8 @@ impl eframe::App for Menu {
         if self.changed_at.is_some() {
             ctx.request_repaint_after(Duration::from_millis(900));
         }
-        if self.confirm.is_some() {
+        // Only while "press again" can still be shown: an old one mustn't keep waking a hidden menu.
+        if self.confirm.is_some_and(|(_, at)| at.elapsed() < Duration::from_secs(5)) {
             ctx.request_repaint_after(Duration::from_millis(500));
         }
         self.screenshot_tick(ctx);
