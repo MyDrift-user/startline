@@ -88,12 +88,17 @@
          HKLM\Software\Startline (the key itself goes when nothing else is in it), the update task's own data as
          SYSTEM, and the switch file older versions kept in ProgramData. -->
     <CustomAction Id="DeleteMachineSwitch" Directory="APPLICATIONFOLDER" Execute="deferred" Impersonate="no" Return="ignore"
-                  ExeCommand='"[SystemFolder]reg.exe" delete "HKLM\Software\Startline" /v AutomaticUpdates /f' />
+                  ExeCommand='"[System64Folder]reg.exe" delete "HKLM\Software\Startline" /v AutomaticUpdates /f' />
     <CustomAction Id="DeleteMachineData" Directory="APPLICATIONFOLDER" Execute="deferred" Impersonate="no" Return="ignore"
-                  ExeCommand='"[SystemFolder]cmd.exe" /c rmdir /s /q "[SystemFolder]config\systemprofile\AppData\Local\Startline" &amp; rmdir /s /q "[CommonAppDataFolder]Startline"' />
+                  ExeCommand='"[System64Folder]cmd.exe" /c rmdir /s /q "[System64Folder]config\systemprofile\AppData\Local\Startline" &amp; rmdir /s /q "[CommonAppDataFolder]Startline"' />
+    <!-- The key goes too once nothing else is in it. 64-bit tools throughout: a 32-bit one would see the redirected places.
+         No braces in the command: Windows Installer would take them for its own conditional text. -->
+    <CustomAction Id="DeleteEmptyMachineKey" Directory="APPLICATIONFOLDER" Execute="deferred" Impersonate="no" Return="ignore"
+                  ExeCommand='"[System64Folder]WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "Get-Item &apos;HKLM:\Software\Startline&apos; -ErrorAction SilentlyContinue | Where-Object SubKeyCount -eq 0 | Where-Object ValueCount -eq 0 | Remove-Item"' />
     <InstallExecuteSequence>
       <Custom Action="DeleteMachineSwitch" Before="RemoveFiles" Condition='ALLUSERS=1 AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />
       <Custom Action="DeleteMachineData" Before="RemoveFiles" Condition='ALLUSERS=1 AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />
+      <Custom Action="DeleteEmptyMachineKey" After="DeleteMachineSwitch" Condition='ALLUSERS=1 AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />
       <Custom Action="CloseStartline" Before="InstallValidate" Condition='REMOVE="ALL" OR WIX_UPGRADE_DETECTED' />
       <Custom Action="DeleteAutostart" Before="RemoveFiles" Condition='REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />
       <Custom Action="DeleteUpdates" Before="RemoveFiles" Condition='ALLUSERS=1 AND REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE' />
