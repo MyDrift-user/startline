@@ -37,11 +37,12 @@ pub fn unprotect(sealed: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
-fn random_bytes(count: usize) -> Vec<u8> {
+/// Random bytes from Windows's own generator; none when it fails, never zeros in their place.
+fn random_bytes(count: usize) -> Result<Vec<u8>, SignInError> {
     use windows::Win32::Security::Cryptography::{BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom};
     let mut bytes = vec![0u8; count];
-    let _ = unsafe { BCryptGenRandom(None, &mut bytes, BCRYPT_USE_SYSTEM_PREFERRED_RNG) };
-    bytes
+    unsafe { BCryptGenRandom(None, &mut bytes, BCRYPT_USE_SYSTEM_PREFERRED_RNG) }.ok().map_err(|e| SignInError::Failed(e.message().to_string()))?;
+    Ok(bytes)
 }
 
 /// Base64 for addresses: no padding, - and _ instead of + and /.
@@ -72,11 +73,28 @@ pub enum SignInError {
     AdminConsent,
     /// Windows's account broker can't be used here: try the browser.
     NoBroker,
+    /// The organization's access rules stop this sign-in: Microsoft's reason.
+    Blocked(String),
     Failed(String),
 }
 
 fn failure(message: &str) -> SignInError {
-    if super::needs_admin_consent(message) { SignInError::AdminConsent } else { SignInError::Failed(message.to_string()) }
+    if super::needs_admin_consent(message) {
+        SignInError::AdminConsent
+    } else if super::blocked_by_rules(message) {
+        SignInError::Blocked(message.to_string())
+    } else {
+        SignInError::Failed(message.to_string())
+    }
+}
+
+/// What a sign-in error means for tokens asked for without the person.
+fn graph_error(error: SignInError) -> GraphError {
+    match error {
+        SignInError::AdminConsent => GraphError::AdminConsent,
+        SignInError::Blocked(reason) => GraphError::Blocked(reason),
+        _ => GraphError::SignInNeeded,
+    }
 }
 
 // ---- Windows's account broker ----
@@ -120,10 +138,13 @@ fn broker_result(result: &windows::Security::Authentication::Web::Core::WebToken
     if status == WebTokenRequestStatus::AccountProviderNotAvailable {
         return Err(SignInError::NoBroker);
     }
-    if status == WebTokenRequestStatus::UserInteractionRequired {
+    let error = result.ResponseError().ok();
+    let message = error.as_ref().and_then(|e| e.ErrorMessage().ok()).map(|m| m.to_string()).unwrap_or_default();
+    let code = error.as_ref().and_then(|e| e.ErrorCode().ok()).unwrap_or(0);
+    crate::log::info(&format!("the account broker answered {status:?}, error {code:#x}")); // i18n-ignore: a log line
+    if status == WebTokenRequestStatus::UserInteractionRequired && !super::blocked_by_rules(&message) && !super::needs_admin_consent(&message) {
         return Err(SignInError::Failed(tr("Sign in again to allow what's switched on.").into()));
     }
-    let message = result.ResponseError().and_then(|e| e.ErrorMessage()).map(|m| m.to_string()).unwrap_or_default();
     Err(failure(&message))
 }
 
@@ -149,11 +170,7 @@ pub fn broker_token(tenant: &str, client_id: &str, scopes: &[&str], account_id: 
         let account = WebAuthenticationCoreManager::FindAccountAsync(&provider, &HSTRING::from(account_id))?.join()?;
         let request = broker_request(tenant, client_id, scopes, false)?;
         let result = WebAuthenticationCoreManager::GetTokenSilentlyWithWebAccountAsync(&request, &account)?.join()?;
-        Ok(match broker_result(&result) {
-            Ok((token, _)) => Ok(token),
-            Err(SignInError::AdminConsent) => Err(GraphError::AdminConsent),
-            Err(_) => Err(GraphError::SignInNeeded),
-        })
+        Ok(broker_result(&result).map(|(token, _)| token).map_err(graph_error))
     };
     run().unwrap_or(Err(GraphError::SignInNeeded))
 }
@@ -173,7 +190,7 @@ pub fn broker_forget(tenant: &str, client_id: &str, account_id: &str) {
 // ---- The browser, with PKCE on a loopback address ----
 
 fn login(tenant: &str) -> String {
-    format!("https://login.microsoftonline.com/{tenant}/oauth2/v2.0")
+    format!("{}/{tenant}/oauth2/v2.0", super::login_base())
 }
 
 fn form(pairs: &[(&str, &str)]) -> String {
@@ -205,7 +222,7 @@ pub fn refresh(tenant: &str, client_id: &str, scopes: &[&str], refresh_token: &s
     let scope = format!("{} offline_access", scopes.join(" "));
     let body = form(&[("client_id", client_id), ("grant_type", "refresh_token"), ("refresh_token", refresh_token), ("scope", &scope)]);
     let (status, text) = http("POST", &format!("{}/token", login(tenant)), &[], Some(("application/x-www-form-urlencoded", &body))).map_err(GraphError::Offline)?;
-    parse_granted(status, &text).map_err(|e| if e == SignInError::AdminConsent { GraphError::AdminConsent } else { GraphError::SignInNeeded })
+    parse_granted(status, &text).map_err(graph_error)
 }
 
 /// The `code` and `state`, or the `error` and its description, of the address the browser came back to.
@@ -244,18 +261,23 @@ fn percent_decode(text: &str) -> String {
 
 /// Signs in through the system browser. Gives the tokens; waits at most five minutes for the person.
 pub fn browser_sign_in(tenant: &str, client_id: &str, scopes: &[&str]) -> Result<Granted, SignInError> {
+    browser_sign_in_with(tenant, client_id, scopes, &|address| crate::platform::shell_open("", address, ""))
+}
+
+/// The same, with `open` standing in for the browser.
+pub fn browser_sign_in_with(tenant: &str, client_id: &str, scopes: &[&str], open: &dyn Fn(&str) -> bool) -> Result<Granted, SignInError> {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").map_err(|e| SignInError::Failed(e.to_string()))?;
     let port = listener.local_addr().map_err(|e| SignInError::Failed(e.to_string()))?.port();
     let redirect = format!("http://localhost:{port}");
-    let verifier = base64url(&random_bytes(32));
-    let state = base64url(&random_bytes(16));
+    let verifier = base64url(&random_bytes(32)?);
+    let state = base64url(&random_bytes(16)?);
     let scope = format!("{} offline_access", scopes.join(" "));
     let address = format!(
         "{}/authorize?{}",
         login(tenant),
         form(&[("client_id", client_id), ("response_type", "code"), ("redirect_uri", &redirect), ("scope", &scope), ("code_challenge", &pkce_challenge(&verifier)), ("code_challenge_method", "S256"), ("state", &state), ("prompt", "select_account")])
     );
-    if !crate::platform::shell_open("", &address, "") {
+    if !open(&address) {
         return Err(SignInError::Failed(tr("The browser couldn't be opened.").into()));
     }
     listener.set_nonblocking(true).map_err(|e| SignInError::Failed(e.to_string()))?;

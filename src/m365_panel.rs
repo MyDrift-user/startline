@@ -56,6 +56,7 @@ pub fn problem_text(error: &GraphError) -> String {
     match error {
         GraphError::SignInNeeded => tr("Sign in again on the Microsoft 365 page of Settings.").into(),
         GraphError::AdminConsent => tr("Your organization has to approve Startline first.").into(),
+        GraphError::Blocked(_) => tr("Your organization's sign-in rules don't allow this. See the Microsoft 365 page of Settings.").into(),
         GraphError::Refused(_, message) => crate::trf!("Microsoft 365 said: {message}", message = message),
         GraphError::Offline(_) => tr("Microsoft 365 can't be reached.").into(),
     }
@@ -123,7 +124,7 @@ impl Calendar {
                 Some(bounds) => calendar::fetch_day(&*session.graph, bounds, &zone, &calendar::utc_to_local),
                 None => Ok(Vec::new()),
             };
-            *slot.lock().unwrap() = Some((day, answer));
+            *slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some((day, answer));
             ctx.request_repaint();
         });
     }
@@ -142,7 +143,7 @@ impl Calendar {
                 }
             }
         }
-        if let Some((day, answer)) = self.answered.lock().unwrap().take() {
+        if let Some((day, answer)) = self.answered.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() {
             self.loading = false;
             if day == self.day {
                 match answer {
@@ -160,7 +161,7 @@ impl Calendar {
                 }
             }
         }
-        if let Some(done) = self.done.lock().unwrap().take() {
+        if let Some(done) = self.done.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() {
             match done {
                 Ok(()) => self.last_read = None,
                 Err(error) => self.problem = Some(problem_text(&error)),
@@ -184,7 +185,7 @@ impl Calendar {
         let (session, slot, ctx) = (session.clone(), self.done.clone(), ctx.clone());
         std::thread::spawn(move || {
             crate::platform::com_init();
-            *slot.lock().unwrap() = Some(job(&session));
+            *slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(job(&session));
             ctx.request_repaint();
         });
     }
