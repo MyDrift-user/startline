@@ -326,7 +326,6 @@ pub const T: &[(&str, &str)] = &[
     ("Questions go to this profile", "Le domande vanno a questo profilo"),
     ("Send questions to this profile", "Invia le domande a questo profilo"),
     ("{detail}, searches the web", "{detail}, cerca sul Web"),
-    ("No API key", "Nessuna chiave API"),
     ("Add a profile", "Aggiungi un profilo"),
     ("Provider", "Fornitore"),
     ("Model", "Modello"),
@@ -394,4 +393,5 @@ pub const T: &[(&str, &str)] = &[
     ("Your organization's sign-in rules, such as Conditional Access, don't allow this sign-in on this PC or for this account. Your IT can tell what's needed. Microsoft said: {reason}", "Le regole di accesso della tua organizzazione, come l'accesso condizionale, non consentono questo accesso su questo PC o per questo account. Il tuo reparto IT può dirti cosa serve. Microsoft ha detto: {reason}"),
     ("Your organization's tenant ID or domain, such as contoso.onmicrosoft.com. Only its accounts can sign in. Empty lets any work or school account.", "L'ID tenant o il dominio della tua organizzazione, come contoso.onmicrosoft.com. Solo i suoi account possono accedere. Se vuoto, qualsiasi account aziendale o dell'istituto."),
     ("No answer in time.", "Nessuna risposta in tempo."),
+    ("No API key yet: give one with the key button.", "Ancora nessuna chiave API: inseriscine una con il pulsante della chiave."),
 ];

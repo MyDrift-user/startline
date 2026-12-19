@@ -154,12 +154,13 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, tab: Tab) {
     });
 }
 
-/// The big title of a page and what it's for.
+/// The big title of a page, with what the page is for in its tooltip.
 pub(crate) fn page_header(ui: &mut Ui, title: &str, about: &str, pal: Pal) {
-    ui.label(RichText::new(title).font(semibold(22.0)).color(pal.text));
-    ui.add_space(2.0);
-    ui.label(RichText::new(about).size(13.0).color(pal.sub));
-    ui.add_space(14.0);
+    let title = ui.label(RichText::new(title).font(semibold(22.0)).color(pal.text));
+    if !about.is_empty() {
+        title.on_hover_text(about);
+    }
+    ui.add_space(12.0);
 }
 
 pub(crate) fn heading(ui: &mut Ui, text: &str, pal: Pal) -> Response {

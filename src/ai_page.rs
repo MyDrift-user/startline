@@ -85,7 +85,13 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
             ui.horizontal(|ui| {
                 ui.set_min_height(34.0);
                 let chosen = in_use.as_deref() == Some(profile.name.as_str());
-                let mark = ui.add(Label::new(RichText::new(if chosen { '\u{E73E}' } else { '\u{E8F2}' }.to_string()).font(icon_font(12.0)).color(if chosen { pal.accent } else { pal.sub })).sense(Sense::click()));
+                // One radio mark on every row: a ring, filled for the profile questions go to.
+                let (mark_rect, mark) = ui.allocate_exact_size(vec2(18.0, 24.0), Sense::click());
+                let ring = if chosen { pal.accent } else { pal.sub };
+                ui.painter().circle_stroke(mark_rect.center(), 6.5, Stroke::new(1.5, ring));
+                if chosen {
+                    ui.painter().circle_filled(mark_rect.center(), 3.5, pal.accent);
+                }
                 if mark.on_hover_text(if chosen { tr("Questions go to this profile") } else { tr("Send questions to this profile") }).clicked() {
                     pick = Some(profile.name.clone());
                 }
@@ -113,17 +119,17 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
                     } else if slot(ui, Some('\u{E74D}'), pal.text, true, tr("Remove")) {
                         remove = Some(profile.name.clone());
                     }
+                    // The key on every row; dimmed where the organization's endpoint takes the Microsoft 365 sign-in.
                     let warning = match &profile.auth {
-                        // The organization's endpoint takes the Microsoft 365 sign-in: there's no key to give.
                         Auth::Entra(_) => {
-                            slot(ui, Some('\u{E77B}'), pal.sub, false, tr("Signs in with your Microsoft 365 account"));
+                            slot(ui, Some('\u{E8D7}'), ui.visuals().weak_text_color().gamma_multiply(0.6), false, tr("Signs in with your Microsoft 365 account"));
                             (!crate::m365::signed_in(&menu.cfg)).then(|| tr("Signs in with your Microsoft 365 account: sign in on the Microsoft 365 page first."))
                         }
                         Auth::Key => {
                             if slot(ui, Some('\u{E8D7}'), pal.text, true, tr("API key")) {
                                 menu.ai_key_edit = Some(crate::ai_page::KeyEdit { name: profile.name.clone(), key: String::new() });
                             }
-                            ai::needs_key(profile).then(|| tr("No API key"))
+                            ai::needs_key(profile).then(|| tr("No API key yet: give one with the key button."))
                         }
                     };
                     slot(ui, warning.map(|_| '\u{E7BA}'), crate::m365::page::warning_color(), false, warning.unwrap_or(""));

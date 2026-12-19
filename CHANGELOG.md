@@ -20,6 +20,7 @@ What changed for people using Startline, compared with the version before. A rel
 - A provider that stops answering ends the question after a while instead of keeping it waiting for good, and Esc stops it at once
 
 ### Security and reliability
+- On an install for the whole PC, only an administrator can switch automatic updates off: the switch is a value under HKLM\Software\Startline now, and Settings asks Windows for administrator rights to change it. The file in ProgramData that any account could write first is no longer read, so a switch set there before is on again
 - Calendar passwords are kept in Windows Credential Manager (moved there by themselves), and only sent over https or to this PC
 - Links from Microsoft 365 and calendar files open only as web pages, mail, calls or Teams, never as a file or program
 - Every request to Microsoft, a calendar or the bank has a time limit, and an update download too

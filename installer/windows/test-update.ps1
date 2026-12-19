@@ -11,7 +11,7 @@ $task = 'Startline Updater'
 $systemLog = "$env:windir\System32\config\systemprofile\AppData\Local\Startline"
 $ownLog = "$env:LOCALAPPDATA\Startline"
 $policy = 'HKLM:\SOFTWARE\Policies\Startline'
-$switch = "$env:ProgramData\Startline\auto-update.txt"
+$switchKey = 'HKLM:\SOFTWARE\Startline'
 $defaultFolder = "$env:ProgramFiles\Startline"
 
 Set-Content 'C:\startline-update-test.txt' 'http://127.0.0.1:18766'
@@ -128,7 +128,7 @@ function Assert-Stays($exe, $expectedCode, $logText) {
 
 function Clear-Policy {
   Remove-Item $policy -Recurse -Force -ErrorAction SilentlyContinue
-  Remove-Item $switch -Force -ErrorAction SilentlyContinue
+  Remove-ItemProperty $switchKey AutomaticUpdates -Force -ErrorAction SilentlyContinue
 }
 
 try {
@@ -182,13 +182,13 @@ try {
   New-Item $policy -Force | Out-Null
   Set-ItemProperty $policy AutomaticUpdates 0 -Type DWord
   Assert-Stays $exe 0 $off
-  New-Item (Split-Path $switch) -ItemType Directory -Force | Out-Null
-  Set-Content $switch '1'
+  if (-not (Test-Path $switchKey)) { New-Item $switchKey | Out-Null }
+  Set-ItemProperty $switchKey AutomaticUpdates 1 -Type DWord
   Assert-Stays $exe 0 $off
   Clear-Policy
 
-  New-Item (Split-Path $switch) -ItemType Directory -Force | Out-Null
-  Set-Content $switch '0'
+  if (-not (Test-Path $switchKey)) { New-Item $switchKey | Out-Null }
+  Set-ItemProperty $switchKey AutomaticUpdates 0 -Type DWord
   Assert-Stays $exe 0 $off
   Clear-Policy
 
@@ -242,8 +242,8 @@ try {
   Say 'A policy that turns automatic updates on beats the switch'
   New-Item $policy -Force | Out-Null
   Set-ItemProperty $policy AutomaticUpdates 1 -Type DWord
-  New-Item (Split-Path $switch) -ItemType Directory -Force | Out-Null
-  Set-Content $switch '0'
+  if (-not (Test-Path $switchKey)) { New-Item $switchKey | Out-Null }
+  Set-ItemProperty $switchKey AutomaticUpdates 0 -Type DWord
   Test-Machine $defaultFolder
   Clear-Policy
   Remove-Msi "$newBase.msi" 'ALLUSERS=1'

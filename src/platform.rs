@@ -722,6 +722,34 @@ pub fn account_picture() -> Option<String> {
     stat(&fallback).map(|_| fallback)
 }
 
+/// Runs this program again with administrator rights (Windows asks the person) and waits at most two minutes for it.
+/// Its exit code, or None when the person said no or it couldn't start.
+pub fn run_self_elevated(args: &str) -> Option<u32> {
+    use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
+    let exe = std::env::current_exe().ok()?;
+    let (verb_w, file_w, args_w) = (wide("runas"), wide(&exe.to_string_lossy()), wide(args));
+    let mut info = SHELLEXECUTEINFOW {
+        cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOCLOSEPROCESS,
+        lpVerb: PCWSTR(verb_w.as_ptr()),
+        lpFile: PCWSTR(file_w.as_ptr()),
+        lpParameters: PCWSTR(args_w.as_ptr()),
+        nShow: SW_HIDE.0,
+        ..Default::default()
+    };
+    unsafe {
+        ShellExecuteExW(&mut info).ok()?;
+        if info.hProcess.is_invalid() {
+            return None;
+        }
+        let _ = WaitForSingleObject(info.hProcess, 120_000);
+        let mut code = 0u32;
+        let got = GetExitCodeProcess(info.hProcess, &mut code).is_ok();
+        let _ = CloseHandle(info.hProcess);
+        got.then_some(code)
+    }
+}
+
 /// Asks Windows to do something to a file, through the same doors as its own menus.
 fn shell_verb(verb: &str, file: &str) {
     com_init();

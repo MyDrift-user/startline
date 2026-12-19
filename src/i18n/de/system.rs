@@ -7,7 +7,6 @@ pub const T: &[(&str, &str)] = &[
     // update.rs
     ("The update's signature doesn't match, so it was ignored", "Die Signatur des Updates stimmt nicht, daher wurde es ignoriert"),
     ("The update's file list couldn't be read", "Die Dateiliste des Updates konnte nicht gelesen werden"),
-    ("Another account set this for the whole PC. That account or an administrator can change it", "Ein anderes Konto hat dies für den ganzen PC festgelegt. Dieses Konto oder ein Administrator kann es ändern"),
     ("The download failed ({status})", "Der Download ist fehlgeschlagen ({status})"),
     ("Couldn't run curl: {error}", "curl konnte nicht ausgeführt werden: {error}"),
     ("This copy can't update itself", "Diese Kopie kann sich nicht selbst aktualisieren"),
