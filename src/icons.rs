@@ -1,9 +1,10 @@
 //! Real icons from Windows, fetched off-screen so drawing never waits on them.
 
 use crate::platform;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::ffi::c_void;
 use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
 use windows::Win32::Foundation::SIZE;
 use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::UI::Shell::*;
@@ -12,8 +13,14 @@ use windows::core::*;
 /// Larger than most icons are drawn, so they stay crisp at bigger sizes and on high-DPI screens.
 const ICON_PX: i32 = 96;
 
+/// Icons kept on the graphics card; the ones drawn longest ago go first.
+const MAX_TEXTURES: usize = 512;
+/// Frames a waiting icon may go unasked before it's dropped from the queue: it has scrolled out of view.
+const STALE_FRAMES: u64 = 30;
+/// How long an icon that couldn't be loaded waits before it's tried again.
+const RETRY_AFTER: Duration = Duration::from_secs(60);
+
 struct Loaded {
-    key: String,
     width: usize,
     height: usize,
     pixels: Vec<u8>,
@@ -21,60 +28,101 @@ struct Loaded {
 
 #[derive(Default)]
 struct Queue {
-    /// Newest first: what's on screen right now matters most.
+    /// Newest last, and taken from the end: what's on screen right now matters most.
     wanted: Vec<(String, String)>,
-    done: Vec<Option<Loaded>>,
+    /// Each key with its icon, or `None` when it couldn't be loaded.
+    done: Vec<(String, Option<Loaded>)>,
 }
 
 pub struct IconCache {
-    textures: HashMap<String, egui::TextureHandle>,
-    requested: HashSet<String>,
+    /// Each with the frame it was last drawn in.
+    textures: HashMap<String, (egui::TextureHandle, u64)>,
+    /// Waiting to be loaded, each with the frame it was last asked for.
+    requested: HashMap<String, u64>,
+    failed: HashMap<String, Instant>,
+    frame: u64,
     shared: Arc<(Mutex<Queue>, Condvar)>,
+}
+
+/// A file on another PC can keep Windows busy for half a minute when that PC is gone.
+fn is_network(source: &str) -> bool {
+    source.starts_with("\\\\") || source.starts_with("//")
 }
 
 impl IconCache {
     pub fn new(ctx: egui::Context) -> IconCache {
         let shared: Arc<(Mutex<Queue>, Condvar)> = Arc::default();
-        let worker = shared.clone();
-        std::thread::Builder::new()
-            .name("icons".into())
-            .spawn(move || {
-                platform::com_init();
-                loop {
-                    let (key, source) = {
-                        let mut queue = worker.0.lock().unwrap();
-                        while queue.wanted.is_empty() {
-                            queue = worker.1.wait(queue).unwrap();
-                        }
-                        queue.wanted.pop().unwrap()
-                    };
-                    let loaded = load_icon(&source, key.starts_with("picture:")).map(|(width, height, pixels)| Loaded { key, width, height, pixels });
-                    worker.0.lock().unwrap().done.push(loaded);
-                    ctx.request_repaint();
-                }
-            })
-            .expect("icon thread");
-        IconCache { textures: HashMap::new(), requested: HashSet::new(), shared }
+        // One worker for this PC's files and one for network paths, so a share that doesn't answer holds up only its own.
+        for network in [false, true] {
+            let (worker, ctx) = (shared.clone(), ctx.clone());
+            std::thread::Builder::new()
+                .name(if network { "icons-network" } else { "icons" }.into())
+                .spawn(move || {
+                    platform::com_init();
+                    loop {
+                        let (key, source) = {
+                            let mut queue = worker.0.lock().unwrap();
+                            loop {
+                                if let Some(at) = queue.wanted.iter().rposition(|(_, source)| is_network(source) == network) {
+                                    break queue.wanted.remove(at);
+                                }
+                                queue = worker.1.wait(queue).unwrap();
+                            }
+                        };
+                        let loaded = load_icon(&source, key.starts_with("picture:")).map(|(width, height, pixels)| Loaded { width, height, pixels });
+                        worker.0.lock().unwrap().done.push((key, loaded));
+                        ctx.request_repaint();
+                    }
+                })
+                .expect("icon thread");
+        }
+        IconCache { textures: HashMap::new(), requested: HashMap::new(), failed: HashMap::new(), frame: 0, shared }
     }
 
     /// Asks for an icon: returns it if ready, otherwise fetches it for a later frame.
     /// `key` is what's shared between items (say, all PDFs); `source` is where to load it from.
     pub fn get(&mut self, key: &str, source: &str) -> Option<egui::TextureId> {
-        if let Some(texture) = self.textures.get(key) {
+        if let Some((texture, used)) = self.textures.get_mut(key) {
+            *used = self.frame;
             return Some(texture.id());
         }
-        if self.requested.insert(key.to_string()) {
-            let (lock, wake) = &*self.shared;
-            lock.lock().unwrap().wanted.push((key.to_string(), source.to_string()));
-            wake.notify_one();
+        if let Some(asked) = self.requested.get_mut(key) {
+            *asked = self.frame;
+            return None;
         }
+        if self.failed.get(key).is_some_and(|at| at.elapsed() < RETRY_AFTER) {
+            return None;
+        }
+        self.failed.remove(key);
+        self.requested.insert(key.to_string(), self.frame);
+        let (lock, wake) = &*self.shared;
+        lock.lock().unwrap().wanted.push((key.to_string(), source.to_string()));
+        wake.notify_all();
         None
     }
 
     /// Moves finished icons to the graphics card; call once per frame.
     pub fn upload(&mut self, ctx: &egui::Context) {
-        let done = std::mem::take(&mut self.shared.0.lock().unwrap().done);
-        for loaded in done.into_iter().flatten() {
+        self.frame += 1;
+        let done = {
+            let (frame, requested) = (self.frame, &mut self.requested);
+            let mut queue = self.shared.0.lock().unwrap();
+            // What's no longer asked for leaves the queue, and is asked for afresh if it comes back into view.
+            queue.wanted.retain(|(key, _)| {
+                let recent = requested.get(key).is_some_and(|asked| frame.saturating_sub(*asked) <= STALE_FRAMES);
+                if !recent {
+                    requested.remove(key);
+                }
+                recent
+            });
+            std::mem::take(&mut queue.done)
+        };
+        for (key, loaded) in done {
+            self.requested.remove(&key);
+            let Some(loaded) = loaded else {
+                self.failed.insert(key, Instant::now());
+                continue;
+            };
             let size = [loaded.width, loaded.height];
             let image = if has_straight_alpha(&loaded.pixels) {
                 egui::ColorImage::from_rgba_unmultiplied(size, &loaded.pixels)
@@ -83,8 +131,15 @@ impl IconCache {
             };
             // Smaller copies of the picture keep edges smooth when it's drawn below its full size.
             let options = egui::TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..egui::TextureOptions::LINEAR };
-            let texture = ctx.load_texture(&loaded.key, image, options);
-            self.textures.insert(loaded.key, texture);
+            let texture = ctx.load_texture(&key, image, options);
+            self.textures.insert(key, (texture, self.frame));
+        }
+        if self.textures.len() > MAX_TEXTURES {
+            let cut = keep_newest(self.textures.values().map(|(_, used)| *used).collect(), MAX_TEXTURES * 7 / 8);
+            self.textures.retain(|_, (_, used)| *used >= cut);
+        }
+        if self.failed.len() > MAX_TEXTURES {
+            self.failed.retain(|_, at| at.elapsed() < RETRY_AFTER);
         }
     }
 
@@ -92,6 +147,15 @@ impl IconCache {
         let queue = self.shared.0.lock().unwrap();
         queue.wanted.is_empty() && queue.done.is_empty()
     }
+}
+
+/// The frame from which on icons stay so that about `keep` of them are left: the ones drawn since.
+fn keep_newest(mut used: Vec<u64>, keep: usize) -> u64 {
+    if used.len() <= keep || keep == 0 {
+        return 0;
+    }
+    let at = used.len() - keep;
+    *used.select_nth_unstable(at).1
 }
 
 /// Windows hands over soft icon edges with the full color still in them, not yet faded by how
@@ -182,5 +246,14 @@ mod tests {
         assert!(!has_straight_alpha(&[30, 30, 30, 30, 0, 0, 0, 255]));
         // Solid pictures can be read either way.
         assert!(!has_straight_alpha(&[200, 10, 90, 255]));
+    }
+
+    #[test]
+    fn the_icons_drawn_longest_ago_go_first() {
+        let used: Vec<u64> = (0..600).rev().collect();
+        let cut = keep_newest(used.clone(), 448);
+        assert_eq!(used.iter().filter(|u| **u >= cut).count(), 448);
+        assert_eq!(cut, 152);
+        assert_eq!(keep_newest(vec![5, 1], 448), 0, "under the limit nothing goes");
     }
 }

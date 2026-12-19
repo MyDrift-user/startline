@@ -79,11 +79,11 @@ fn programs_folders() -> Vec<String> {
 /// After a change, the list is read again this soon, and a few more times a little later, as Windows's own app list
 /// takes about three seconds to catch up with a new or removed shortcut.
 const AFTER_CHANGE: [Duration; 5] = [Duration::from_millis(500), Duration::from_millis(1500), Duration::from_millis(3000), Duration::from_millis(4500), Duration::from_secs(15)];
-/// Read again now and then anyway, in case a change went unseen.
-const ANYWAY: Duration = Duration::from_secs(300);
+/// Read again now and then anyway, in case a change went unseen. The folder watches and package events catch the rest.
+const ANYWAY: Duration = Duration::from_secs(30 * 60);
 
-/// Reads the list now, again shortly after anything changes in `folders` or a message comes on `rx`, and every few
-/// minutes anyway. `read` gives the list, `done` hears about each new one. Watching runs whether or not files and
+/// Reads the list now, again shortly after anything changes in `folders` or a message comes on `rx`, and every half
+/// hour anyway. `read` gives the list, `done` hears about each new one. Watching runs whether or not files and
 /// folders are indexed.
 fn keep_fresh(
     list: Arc<RwLock<Vec<App>>>,
