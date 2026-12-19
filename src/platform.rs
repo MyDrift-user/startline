@@ -456,7 +456,7 @@ impl DirWatcher {
             .spawn(move || {
                 let handle = HANDLE(raw as *mut c_void);
                 // Aligned to 4 bytes, as Windows requires.
-                let mut buffer = vec![0u32; 32 * 1024];
+                let mut buffer = vec![0u32; 256 * 1024]; // 1 MB: a burst of changes (an unzip, an update) fits without a full re-read
                 let filter = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE;
                 while !stop_flag.load(Ordering::Relaxed) {
                     let mut returned = 0u32;
@@ -835,6 +835,15 @@ pub fn reg_text(root: windows::Win32::System::Registry::HKEY, key: &str, name: &
     unsafe { RegGetValueW(root, PCWSTR(key_w.as_ptr()), PCWSTR(name_w.as_ptr()), flags, None, Some(buffer.as_mut_ptr() as *mut c_void), Some(&mut size)) }.ok().ok()?;
     let len = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
     Some(String::from_utf16_lossy(&buffer[..len]))
+}
+
+/// A DWORD value from the Registry.
+pub fn reg_dword(root: windows::Win32::System::Registry::HKEY, key: &str, name: &str) -> Option<u32> {
+    use windows::Win32::System::Registry::{RRF_RT_REG_DWORD, RegGetValueW};
+    let (key_w, name_w) = (wide(key), wide(name));
+    let (mut value, mut size) = (0u32, 4u32);
+    unsafe { RegGetValueW(root, PCWSTR(key_w.as_ptr()), PCWSTR(name_w.as_ptr()), RRF_RT_REG_DWORD, None, Some(&mut value as *mut u32 as *mut c_void), Some(&mut size)) }.ok().ok()?;
+    Some(value)
 }
 
 /// The window with this title, if there is one.

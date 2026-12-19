@@ -7,7 +7,17 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-const CURRENT_VERSION: u32 = 5;
+const CURRENT_VERSION: u32 = 6;
+
+/// Writes a file so that it's either all old or all new: into a file beside it, then put in its place.
+pub fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> bool {
+    let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+    if std::fs::write(&tmp, bytes).is_ok() && std::fs::rename(&tmp, path).is_ok() {
+        return true;
+    }
+    let _ = std::fs::remove_file(&tmp);
+    false
+}
 
 pub fn data_dir() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA")
@@ -306,16 +316,15 @@ pub struct Config {
     pub ai_profiles: Vec<String>,
     /// The profile questions go to, by name.
     pub ai_default: String,
-    /// An organization's API key for its own profiles. Only ever from Group Policy, never saved.
-    pub ai_org_key: String,
 
     /// The actions in the Quick actions section, by id (shortcuts.rs), in their order.
     pub quick_actions: Vec<String>,
     /// A phone number typed into search can be called through Phone Link.
     pub search_phone_numbers: bool,
-    /// An organization's own app registration; empty uses the one built in.
+    /// The app registration (client ID) to sign in with, the person's or by policy; empty uses the installer's or the
+    /// one built in.
     pub m365_client_id: String,
-    /// Only accounts of this tenant may sign in; empty lets any work or school account.
+    /// Only accounts of this tenant may sign in, the person's or by policy; empty lets any work or school account.
     pub m365_tenant: String,
     /// The signed-in account, as Windows or Microsoft names it. Nothing else of the sign-in is kept here.
     pub m365_account_id: String,
@@ -444,7 +453,6 @@ impl Default for Config {
             ai_ask_row: false,
             ai_profiles: Vec::new(),
             ai_default: String::new(),
-            ai_org_key: String::new(),
             quick_actions: crate::shortcuts::defaults(),
             search_phone_numbers: true,
             m365_client_id: String::new(),
@@ -467,9 +475,29 @@ impl Config {
     }
 
     pub fn load() -> Config {
-        let mut cfg = std::fs::read(Self::path()).ok().and_then(|bytes| Self::parse(&bytes)).unwrap_or_default();
+        Self::load_at(&Self::path())
+    }
+
+    fn load_at(path: &std::path::Path) -> Config {
+        let mut cfg = match std::fs::read(path) {
+            Err(_) => Self::from_backup(path).unwrap_or_default(),
+            Ok(bytes) => match Self::parse(&bytes) {
+                Some(cfg) => cfg,
+                None => {
+                    // A damaged file is kept aside for a look, and the last good one takes its place.
+                    let aside = path.with_extension(format!("damaged-{}.json", crate::platform::unix_now()));
+                    let _ = std::fs::rename(path, &aside);
+                    crate::log::warn("the settings file couldn't be read: kept aside, the backup is used"); // i18n-ignore: a log line
+                    Self::from_backup(path).unwrap_or_default()
+                }
+            },
+        };
         cfg.repair();
         cfg
+    }
+
+    fn from_backup(path: &std::path::Path) -> Option<Config> {
+        std::fs::read(path.with_extension("json.bak")).ok().and_then(|bytes| Self::parse(&bytes))
     }
 
     /// Reads a saved file. The home screen used to have a quick settings section: it is
@@ -516,11 +544,6 @@ impl Config {
     /// Bring lists up to date after an update added a new section, setting or category.
     pub(crate) fn repair(&mut self) {
         self.repair_with(&crate::platform::place_kind);
-        // The app registration and tenant only ever come from Group Policy, the installer or the build: one saved in
-        // the settings file by an earlier copy isn't an organization's, and isn't kept.
-        self.m365_client_id.clear();
-        self.m365_tenant.clear();
-        self.ai_org_key.clear();
     }
 
     /// `kind_of` tells what a place sits on, without touching the disk.
@@ -560,6 +583,12 @@ impl Config {
                 }
             }
         }
+        if self.version < 6 {
+            // The app registration and tenant were only ever an organization's, never saved as the person's: one in a
+            // file from then isn't theirs. From now on they're a setting of their own.
+            self.m365_client_id.clear();
+            self.m365_tenant.clear();
+        }
         if self.version < 4 {
             // Before the menu could follow the taskbar, Center and Bottom were where everyone started: those who left them
             // there follow the taskbar now, and a place someone picked stays theirs. The other looks always opened where
@@ -585,11 +614,14 @@ impl Config {
     }
 
     pub fn save(&self) {
+        self.save_at(&Self::path());
+    }
+
+    fn save_at(&self, path: &std::path::Path) {
         let Ok(bytes) = serde_json::to_vec_pretty(self) else { return };
-        let tmp = Self::path().with_extension("json.tmp");
-        if std::fs::write(&tmp, bytes).is_ok() {
-            let _ = std::fs::rename(&tmp, Self::path());
-        }
+        // The file as it was stays as the backup a damaged one falls back to (a damaged one was moved aside on loading).
+        let _ = std::fs::rename(path, path.with_extension("json.bak"));
+        write_atomic(path, &bytes);
     }
 
     pub fn is_pinned(&self, target: &Target) -> bool {
@@ -616,6 +648,14 @@ impl Config {
         usage.last = now;
         usage.name = name.to_string();
         usage.target = Some(target.clone());
+        // ponytail: only the most recent few hundred are kept; the rest are long unused and only slow every frame.
+        const KEPT: usize = 500;
+        if self.usage.len() > KEPT {
+            let mut lasts: Vec<u64> = self.usage.values().map(|u| u.last).collect();
+            lasts.sort_unstable_by(|a, b| b.cmp(a));
+            let oldest_kept = lasts[KEPT - 1];
+            self.usage.retain(|_, u| u.last >= oldest_kept);
+        }
     }
 
     pub fn usage_boost(&self, key: &str) -> i32 {
@@ -786,5 +826,32 @@ mod tests {
         chosen.repair_with(&kind_of);
         assert!(!chosen.auto_network, "a switch turned off after the update stays off");
         assert_eq!(chosen.version, CURRENT_VERSION);
+    }
+
+    #[test]
+    fn a_damaged_settings_file_falls_back_to_the_last_good_one() {
+        let dir = std::env::temp_dir().join(format!("startline-config-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("config.json");
+        let first = Config { width: 700.0, ..Config::default() };
+        first.save_at(&path);
+        let second = Config { width: 800.0, ..Config::default() };
+        second.save_at(&path);
+        assert_eq!(Config::load_at(&path).width, 800.0);
+        assert_eq!(Config::from_backup(&path).unwrap().width, 700.0, "the one before is kept");
+        std::fs::write(&path, b"{ not json").unwrap();
+        assert_eq!(Config::load_at(&path).width, 700.0, "the backup is used");
+        assert!(std::fs::read_dir(&dir).unwrap().any(|e| e.unwrap().file_name().to_string_lossy().contains("damaged")), "the damaged one is kept aside");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_app_registration_saved_before_it_was_a_setting_is_dropped_and_kept_after() {
+        let mut old = Config::parse(br#"{"version": 5, "m365_client_id": "dddddddd-0000-0000-0000-000000000004", "m365_tenant": "evil.example"}"#).unwrap();
+        old.repair();
+        assert!(old.m365_client_id.is_empty() && old.m365_tenant.is_empty());
+        let mut own = Config::parse(br#"{"version": 6, "m365_client_id": "dddddddd-0000-0000-0000-000000000004", "m365_tenant": "contoso.com"}"#).unwrap();
+        own.repair();
+        assert_eq!((own.m365_client_id.as_str(), own.m365_tenant.as_str()), ("dddddddd-0000-0000-0000-000000000004", "contoso.com"));
     }
 }

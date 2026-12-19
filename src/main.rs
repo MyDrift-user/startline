@@ -17,6 +17,7 @@ mod icons;
 mod index;
 mod instance;
 mod intent;
+mod log;
 mod m365;
 mod matching;
 mod now_playing;
@@ -32,6 +33,7 @@ mod rates;
 mod scope;
 mod search;
 mod search_page;
+mod secrets;
 mod setting_list;
 mod settings;
 mod shortcuts;
@@ -229,6 +231,16 @@ fn main() {
     }
 
     update::clean_after_update();
+    // A windowed program has nowhere to say why it ended: the log has it.
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let place = info.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default();
+        log::warn(&format!("stopped by a bug at {place} on thread {}", std::thread::current().name().unwrap_or("?"))); // i18n-ignore: a log line
+        default_hook(info);
+    }));
+    if ai::old_key_policy_set() {
+        log::warn("the AiApiKey policy is set: it's no longer used, and the key in it is readable by every account on this PC; remove it"); // i18n-ignore: a log line
+    }
 
     let cfg = config::Config::load();
     // So a message before the window opens is in the right language too.
