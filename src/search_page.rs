@@ -374,16 +374,13 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
         menu.scope_ui.new_place.clear();
     }
 
-    heading(ui, tr("What's indexed"), pal);
+    heading(ui, tr("What's indexed"), pal).on_hover_text(tr("Startline reads only the names and dates of files and folders, never what's in them. Apps and settings are found whatever is switched off here."));
     card(ui, pal, |ui| {
         policy.lock(ui, &["SearchLocalDrives"], |ui| switch_line(ui, tr("Index local drives"), tr("Names and dates of files and folders on this PC's own drives, read gently and kept up to date as they change."), &mut menu.cfg.index_local, pal));
         policy.lock(ui, &["SearchNetworkDrives"], |ui| switch_line(ui, tr("Index network drives"), tr("Network drives and shares, including \\\\server\\share places added by hand. Read at most once a day while the PC is idle, one folder at a time, with no watch on the server."), &mut menu.cfg.auto_network, pal));
         policy.lock(ui, &["SearchUsbDrives"], |ui| switch_line(ui, tr("Index USB drives"), tr("USB sticks, disks and memory cards, as they get plugged in."), &mut menu.cfg.auto_removable, pal));
-        ui.label(RichText::new(tr("Startline reads only the names and dates of files and folders, never what's in them. Apps and settings are found whatever is switched off here.")).size(12.0).color(pal.sub));
         let attached: Vec<&Drive> = drives.iter().filter(|d| d.kind != DriveKind::Fixed).collect();
-        if attached.is_empty() {
-            ui.label(RichText::new(tr("None attached right now.")).size(12.5).color(pal.sub));
-        } else {
+        if !attached.is_empty() {
             ui.add_space(2.0);
             ui.separator();
             for drive in attached {
@@ -451,8 +448,7 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
         }
         menu.scope_ui.new_ext = text;
         ui.add_space(6.0);
-        ui.label(RichText::new(tr("Paths matching")).size(13.5).color(pal.text));
-        ui.label(RichText::new(tr("Regular expressions, checked against the whole path in any case.")).size(12.0).color(pal.sub));
+        ui.label(RichText::new(tr("Paths matching")).size(13.5).color(pal.text)).on_hover_text(tr("Regular expressions, checked against the whole path in any case."));
         let problem = |p: &str| crate::index::pattern(p).err().map(|e| e.to_string().lines().last().unwrap_or(tr("Not a valid pattern")).trim().to_string());
         tag_list(ui, &mut menu.cfg.skip_patterns, policy.added("/skip_patterns"), problem, pal);
         let mut text = std::mem::take(&mut menu.scope_ui.new_pattern);

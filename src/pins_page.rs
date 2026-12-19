@@ -353,11 +353,10 @@ fn add_file(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
         }
     });
     ui.add_space(6.0);
-    ui.label(RichText::new(tr("Or paste where it is, like a program, a folder or a network location:")).size(12.5).color(pal.sub));
     let mut add = false;
     ui.horizontal(|ui| {
         let width = ui.available_width() - 70.0;
-        let field = text_box(ui, None, TextEdit::singleline(&mut menu.pin_ui.file_path).desired_width(width).hint_text("C:\\Tools\\app.exe"));
+        let field = text_box(ui, None, TextEdit::singleline(&mut menu.pin_ui.file_path).desired_width(width).hint_text("C:\\Tools\\app.exe")).on_hover_text(tr("Or paste where it is, like a program, a folder or a network location:"));
         add = field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
         add |= pill_button(ui, tr("Add"), pal, false).clicked();
     });

@@ -60,6 +60,7 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
     card(ui, pal, |ui| {
         policy.lock(ui, &["AiAssistant"], |ui| toggle(ui, tr("Questions for an AI"), tr("Start a search with the keyword and press Enter: the question goes to the profile in use, and the answer fills the menu. Nothing is sent while you type."), &mut menu.cfg.ai, pal));
         let on = menu.cfg.ai;
+        let mut off = false;
         ui.add_enabled_ui(on, |ui| {
             policy.lock(ui, &["AiKeyword"], |ui| {
                 ui.horizontal(|ui| {
@@ -70,7 +71,7 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
                     });
                 });
             });
-            policy.lock(ui, &["AiAskRow"], |ui| toggle(ui, tr("Ask row under the results"), tr("Every search gets a row at the end of its results that asks the AI about it. Nothing is sent until you click it or press Enter on it."), &mut menu.cfg.ai_ask_row, pal));
+            policy.lock(ui, &["AiAskRow"], |ui| toggle(ui, tr("Ask row under the results"), tr("Every search gets a row at the end of its results that asks the AI about it. Nothing is sent until you click it or press Enter on it."), if on { &mut menu.cfg.ai_ask_row } else { &mut off }, pal));
         });
     });
 

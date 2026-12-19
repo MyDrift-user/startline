@@ -60,9 +60,11 @@ pub fn draw_quick_actions(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
     card(ui, pal, |ui| {
         policy.lock(ui, &["SearchCalculator"], |ui| switch_line(ui, tr("Calculator"), tr("Sums with functions, number bases, conversions between hundreds of units such as 5 km in mi or 60 W * 3 h to kWh, dates such as today + 30 days, and times elsewhere such as time in tokyo. Enter copies the result."), &mut menu.cfg.quick_calculator, pal));
         let calculator = menu.cfg.quick_calculator;
+        // Shown off while the calculator is, keeping the choice underneath.
+        let mut off = false;
         ui.indent("calculator-parts", |ui| {
             ui.add_enabled_ui(calculator, |ui| {
-                policy.lock(ui, &["SearchCurrencyRates"], |ui| switch_line(ui, tr("Currencies"), tr("Such as 100 usd in chf, at the European Central Bank's daily rates, read from the bank once a currency is asked for and kept for offline use."), &mut menu.cfg.quick_currency, pal));
+                policy.lock(ui, &["SearchCurrencyRates"], |ui| switch_line(ui, tr("Currencies"), tr("Such as 100 usd in chf, at the European Central Bank's daily rates, read from the bank once a currency is asked for and kept for offline use."), if calculator { &mut menu.cfg.quick_currency } else { &mut off }, pal));
             });
         });
         policy.lock(ui, &["SearchChangeWindowsSettings"], |ui| switch_line(ui, tr("Change Windows settings from search"), tr("Wi-Fi, Bluetooth, dark mode, do not disturb, mute, the sound output, volume and the other switches and sliders, with how they're set now."), &mut menu.cfg.search_windows_settings, pal));
@@ -72,7 +74,9 @@ pub fn draw_quick_actions(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
         policy.lock(ui, &["SearchClipboardHistory"], |ui| switch_line(ui, tr("Clipboard history"), tr("Find what you copied by its words, from three letters on, and copy it again with Enter."), &mut menu.cfg.quick_clipboard, pal));
         if menu.cfg.quick_clipboard && menu.settings.get(QuickId::ClipboardHistory) == Value::On(false) {
             ui.horizontal(|ui| {
-                ui.label(RichText::new(tr("Clipboard history is off in Windows.")).size(12.5).color(pal.sub));
+                // Something to act on: a warning icon and the short state, then the button that solves it.
+                ui.label(RichText::new('\u{E7BA}'.to_string()).font(icon_font(13.0)).color(crate::m365::page::warning_color()));
+                ui.label(RichText::new(tr("Clipboard history is off in Windows.")).size(13.0).color(pal.text));
                 if ui.button(tr("Turn it on")).clicked() {
                     menu.settings.set(QuickId::ClipboardHistory, Value::On(true));
                 }
@@ -214,7 +218,7 @@ fn bookmark_line(ui: &mut Ui, mark: &Bookmark, managed: bool, picture: Option<Te
         ui.label(RichText::new(format!("{folder}{}", mark.name)).size(13.5).color(pal.text)).on_hover_text(target_text(&mark.target));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             if managed {
-                ui.label(RichText::new(tr("Set by your organization")).size(12.0).color(pal.sub));
+                ui.label(RichText::new('\u{E72E}'.to_string()).font(icon_font(11.0)).color(pal.sub)).on_hover_text(tr("Set by your organization"));
                 return;
             }
             if ui.small_button(RichText::new('\u{E74D}'.to_string()).font(icon_font(12.0))).on_hover_text(tr("Remove")).clicked() {

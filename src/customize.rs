@@ -224,9 +224,6 @@ fn slider(ui: &mut Ui, title: &str, about: &str, value: &mut f32, range: std::op
     });
 }
 
-fn note(ui: &mut Ui, text: &str, pal: Pal) {
-    ui.label(RichText::new(text).size(12.5).color(pal.sub));
-}
 
 /// A tiny drawing of what each look's menu is like.
 fn style_preview(ui: &Ui, rect: Rect, style: Experience) {
@@ -312,11 +309,9 @@ fn appearance(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
             });
             ui.add_space(gap);
         });
-        note(ui, tr(menu.cfg.experience.blurb()), pal);
         ui.add_space(12.0);
-        heading(ui, tr("Presets"), pal);
+        heading(ui, tr("Presets"), pal).on_hover_text(tr("Sets the look and the settings that go with it in one go, as if you changed each by hand. Each stays yours to change afterwards."));
         card(ui, pal, |ui| {
-            note(ui, tr("Sets the look and the settings that go with it in one go, as if you changed each by hand. Each stays yours to change afterwards."), pal);
             ui.horizontal_wrapped(|ui| {
                 for preset in Preset::ALL {
                     if pill_button(ui, tr(preset.label()), pal, false).on_hover_text(tr(preset.about())).clicked() {
@@ -357,9 +352,10 @@ fn appearance(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
             card(ui, pal, |ui| {
                 policy.lock(ui, &["Mica"], |ui| switch_row(ui, tr("Mica behind the Start menu"), tr("Windows 11's material, tinted by your desktop picture, instead of frosted glass."), &mut menu.cfg.mica, pal)); // i18n-ignore: policy name
                 let mica = menu.cfg.mica;
+                let mut off = false;
                 ui.indent("mica-parts", |ui| {
                     ui.add_enabled_ui(mica, |ui| {
-                        policy.lock(ui, &["MicaLight"], |ui| switch_row(ui, tr("Lighter Mica"), tr("Through the search box and the selected item."), &mut menu.cfg.mica_light, pal));
+                        policy.lock(ui, &["MicaLight"], |ui| switch_row(ui, tr("Lighter Mica"), tr("Through the search box and the selected item."), if mica { &mut menu.cfg.mica_light } else { &mut off }, pal));
                     });
                 });
             });
@@ -565,7 +561,8 @@ fn start_menu(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
         card(ui, pal, |ui| {
             policy.lock(ui, &["MediaControls"], |ui| switch_row(ui, tr("Show what's playing"), tr("Cover, title and artist with play, pause, previous and next, for Spotify, browsers and any player that tells Windows. Out of sight when nothing plays. Windows 11, Windows 10 and Startline looks."), &mut menu.cfg.media_controls, pal));
             let on = menu.cfg.media_controls;
-            policy.lock(ui, &["MediaCovers"], |ui| ui.add_enabled_ui(on, |ui| switch_row(ui, tr("Show the cover"), tr("The album or video picture beside it."), &mut menu.cfg.media_cover, pal)));
+            let mut off = false;
+            policy.lock(ui, &["MediaCovers"], |ui| ui.add_enabled_ui(on, |ui| switch_row(ui, tr("Show the cover"), tr("The album or video picture beside it."), if on { &mut menu.cfg.media_cover } else { &mut off }, pal)));
         });
         calendars_card(menu, ui, pal);
         heading(ui, tr("Quick actions"), pal);
@@ -705,13 +702,13 @@ fn calendars_card(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
 fn place_choice(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
     let policy = menu.policy.clone();
     let custom = !menu.cfg.align_to_taskbar;
-    policy.lock(ui, &["AlignToTaskbar"], |ui| row(ui, tr("Position"), "", pal, |ui| {
+    let about = if menu.cfg.align_to_taskbar { tr("Opens where Windows' own Start menu would: against the taskbar, on whichever edge it is, at its start or in its middle as the taskbar's alignment in Windows says. It follows the taskbar when it moves.") } else { "" };
+    policy.lock(ui, &["AlignToTaskbar"], |ui| row(ui, tr("Position"), about, pal, |ui| {
         if let Some(i) = segmented(ui, "menu-place", &[tr("Align to taskbar"), tr("Custom")], usize::from(custom), 260.0, pal) {
             menu.cfg.align_to_taskbar = i == 0;
         }
     }));
     if menu.cfg.align_to_taskbar {
-        note(ui, tr("Opens where Windows' own Start menu would: against the taskbar, on whichever edge it is, at its start or in its middle as the taskbar's alignment in Windows says. It follows the taskbar when it moves."), pal);
         if pal.style == Experience::Startline {
             policy.lock(ui, &["Margin"], |ui| slider(ui, tr("Gap from the taskbar"), "", &mut menu.cfg.margin, 0.0..=80.0, pal)); // i18n-ignore: policy name
         }
@@ -813,9 +810,8 @@ fn about(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
                 ui.add_space(6.0);
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
-                    ui.label(RichText::new("Startline").font(semibold(18.0)).color(pal.text)); // i18n-ignore: the name
+                    ui.label(RichText::new("Startline").font(semibold(18.0)).color(pal.text)).on_hover_text(tr("A Start menu with search that answers as you type. Free software under the GPL-3.0 licence.")); // i18n-ignore: the name
                     ui.label(RichText::new(trf!("Version {version}", version = crate::update::CURRENT)).size(13.0).color(pal.text));
-                    ui.label(RichText::new(tr("A Start menu with search that answers as you type. Free software under the GPL-3.0 licence.")).size(12.0).color(pal.sub));
                 });
             });
             ui.add_space(4.0);
@@ -842,7 +838,9 @@ fn updates_card(menu: &mut Menu, ui: &mut Ui) {
     let policy = menu.policy.clone();
     heading(ui, tr("Updates"), pal);
     let Some(updater) = &menu.updater else {
-        card(ui, pal, |ui| note(ui, tr("This copy doesn't look for updates."), pal));
+        card(ui, pal, |ui| {
+            ui.add_enabled_ui(false, |ui| switch_row(ui, tr("Install updates automatically"), tr("This copy doesn't look for updates."), &mut false, pal));
+        });
         return;
     };
     let (status, install) = (updater.status(), updater.install.clone());
@@ -853,48 +851,56 @@ fn updates_card(menu: &mut Menu, ui: &mut Ui) {
     let mut switched = None;
     card(ui, pal, |ui| {
         if !update::allowed(&policy) {
-            note(ui, tr("Your organization installs new versions of Startline, so it doesn't look for updates itself."), pal);
+            // Off, locked, and why in the tooltip.
+            policy.lock(ui, &[crate::policy::CHECK_FOR_UPDATES], |ui| ui.add_enabled_ui(false, |ui| switch_row(ui, tr("Install updates automatically"), tr("Your organization installs new versions of Startline, so it doesn't look for updates itself."), &mut false, pal)));
             return;
         }
-        note(
-            ui,
-            match &install {
-                Install::PerUser { .. } => tr("Installed for this account. Updates install by themselves while the menu is closed, and Startline starts again straight away."),
-                Install::Machine { .. } => tr("Installed for this PC. The Startline Updater task installs updates within the hour, and starts Startline again for everyone using it."),
-                Install::Portable(_) => tr("A single program file. Updates replace it, and Startline starts again with the new one."),
-                Install::Unmanaged => tr("This copy can't update itself. New versions are on the releases page."),
-            },
-            pal,
-        );
+        let how = match &install {
+            Install::PerUser { .. } => tr("Installed for this account. Updates install by themselves while the menu is closed, and Startline starts again straight away."),
+            Install::Machine { .. } => tr("Installed for this PC. The Startline Updater task installs updates within the hour, and starts Startline again for everyone using it."),
+            Install::Portable(_) => tr("A single program file. Updates replace it, and Startline starts again with the new one."),
+            Install::Unmanaged => tr("This copy can't update itself. New versions are on the releases page."),
+        };
         // The whole PC shares one switch, which the task reads: show what it's really set to.
         let mut auto = if machine { policy.fixed("/auto_update").and_then(serde_json::Value::as_bool).or_else(update::machine_switch).unwrap_or(true) } else { own_auto };
-        if policy.lock(ui, &["AutomaticUpdates"], |ui| switch_row(ui, tr("Install updates automatically"), tr("Looks at start and every 6 hours."), &mut auto, pal)) {
+        if policy.lock(ui, &["AutomaticUpdates"], |ui| switch_row(ui, tr("Install updates automatically"), how, &mut auto, pal)) {
             switched = Some(auto);
         }
-        let text = match &status {
-            Status::Idle => tr("Not checked yet.").to_string(),
-            Status::Checking => tr("Checking for updates…").to_string(),
-            Status::UpToDate => tr("Startline is up to date.").to_string(),
-            Status::Available(v) if machine => trf!("Version {v} is available. The update task installs it once automatic updates are on.", v = v),
-            Status::Available(v) => trf!("Version {v} is available.", v = v),
-            Status::Downloading(v) => trf!("Downloading version {v}…", v = v),
-            Status::Ready(v) if own_auto => trf!("Version {v} is ready. It installs the next time the menu and this window are closed.", v = v),
-            Status::Ready(v) => trf!("Version {v} is downloaded.", v = v),
-            Status::InstallsByTask(v) => trf!("Version {v} is available. The update task installs it within the hour.", v = v),
-            Status::Installing(v) => trf!("Installing version {v}. Startline starts again in a moment.", v = v),
-            Status::Failed(e) => e.clone(),
+        // One short state, the longer story in its tooltip; a failure with a warning icon.
+        let (text, more) = match &status {
+            Status::Idle => (tr("Not checked yet.").to_string(), String::new()),
+            Status::Checking => (tr("Checking for updates…").to_string(), String::new()),
+            Status::UpToDate => (tr("Startline is up to date.").to_string(), String::new()),
+            Status::Available(v) if machine => (trf!("Version {v} is available.", v = v), trf!("Version {v} is available. The update task installs it once automatic updates are on.", v = v)),
+            Status::Available(v) => (trf!("Version {v} is available.", v = v), String::new()),
+            Status::Downloading(v) => (trf!("Downloading version {v}…", v = v), String::new()),
+            Status::Ready(v) if own_auto => (trf!("Version {v} is downloaded.", v = v), trf!("Version {v} is ready. It installs the next time the menu and this window are closed.", v = v)),
+            Status::Ready(v) => (trf!("Version {v} is downloaded.", v = v), String::new()),
+            Status::InstallsByTask(v) => (trf!("Version {v} is available.", v = v), trf!("Version {v} is available. The update task installs it within the hour.", v = v)),
+            Status::Installing(v) => (trf!("Installing version {v}…", v = v), trf!("Installing version {v}. Startline starts again in a moment.", v = v)),
+            Status::Failed(e) => (tr("Update failed").to_string(), e.clone()),
         };
-        let color = if matches!(status, Status::Failed(_)) { Color32::from_rgb(222, 120, 96) } else { pal.text };
-        ui.label(RichText::new(text).size(13.0).color(color));
         let busy = matches!(status, Status::Checking | Status::Downloading(_) | Status::Installing(_));
         let can_install = !machine && install != Install::Unmanaged;
-        ui.horizontal_wrapped(|ui| {
-            check = ui.add_enabled_ui(!busy, |ui| pill_button(ui, tr("Check for updates"), pal, false)).inner.clicked();
-            match &status {
-                Status::Available(_) if can_install => get = pill_button(ui, tr("Install and restart"), pal, true).clicked(),
-                Status::Ready(_) => get = pill_button(ui, tr("Restart now to update"), pal, true).clicked(),
-                _ => {}
+        ui.horizontal(|ui| {
+            ui.set_min_height(34.0);
+            if matches!(status, Status::Failed(_)) {
+                ui.label(RichText::new('\u{E7BA}'.to_string()).font(icon_font(13.0)).color(crate::m365::page::warning_color())).on_hover_text(&more);
+            } else if busy {
+                ui.add(Spinner::new().size(14.0).color(pal.sub));
             }
+            let state = ui.label(RichText::new(text).size(13.5).color(pal.text));
+            if !more.is_empty() {
+                state.on_hover_text(&more);
+            }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                check = ui.add_enabled_ui(!busy, |ui| pill_button(ui, tr("Check for updates"), pal, false)).inner.clicked();
+                match &status {
+                    Status::Available(_) if can_install => get = pill_button(ui, tr("Install and restart"), pal, true).clicked(),
+                    Status::Ready(_) => get = pill_button(ui, tr("Restart now to update"), pal, true).clicked(),
+                    _ => {}
+                }
+            });
         });
     });
     if check {

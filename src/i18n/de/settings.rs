@@ -114,7 +114,6 @@ pub const T: &[(&str, &str)] = &[
     ("A single program file. Updates replace it, and Startline starts again with the new one.", "Eine einzelne Programmdatei. Updates ersetzen sie, und Startline startet mit der neuen neu."),
     ("This copy can't update itself. New versions are on the releases page.", "Diese Kopie kann sich nicht selbst aktualisieren. Neue Versionen finden Sie auf der Seite mit den Releases."),
     ("Install updates automatically", "Updates automatisch installieren"),
-    ("Looks at start and every 6 hours.", "Sucht beim Start und alle 6 Stunden."),
     ("Not checked yet.", "Noch nicht gesucht."),
     ("Checking for updates…", "Nach Updates suchen…"),
     ("Startline is up to date.", "Startline ist auf dem neuesten Stand."),
@@ -152,7 +151,6 @@ pub const T: &[(&str, &str)] = &[
     ("Tick what you want searched. Open a folder with its arrow to leave out what's inside.", "Haken Sie an, was durchsucht werden soll. Öffnen Sie einen Ordner mit seinem Pfeil, um Teile daraus auszulassen."),
     ("Your home folder", "Ihr Benutzerordner"),
     ("Add a folder…", "Ordner hinzufügen…"),
-    ("None attached right now.", "Zurzeit keins angeschlossen."),
     ("Never found", "Nie gefunden"),
     ("Hidden files and folders", "Ausgeblendete Dateien und Ordner"),
     ("Things Windows keeps out of sight.", "Was Windows ausblendet."),
@@ -394,4 +392,6 @@ pub const T: &[(&str, &str)] = &[
     ("Your organization's tenant ID or domain, such as contoso.onmicrosoft.com. Only its accounts can sign in. Empty lets any work or school account.", "Die Mandanten-ID oder Domäne Ihrer Organisation, etwa contoso.onmicrosoft.com. Nur ihre Konten können sich anmelden. Leer lässt jedes Geschäfts- oder Schulkonto zu."),
     ("No answer in time.", "Keine Antwort in der vorgesehenen Zeit."),
     ("No API key yet: give one with the key button.", "Noch kein API-Schlüssel: Geben Sie einen über die Schlüssel-Schaltfläche ein."),
+    ("Installing version {v}…", "Version {v} wird installiert…"),
+    ("Update failed", "Update fehlgeschlagen"),
 ];
