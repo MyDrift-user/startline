@@ -364,6 +364,13 @@ pub fn direct_row(query: &str) -> Option<Row> {
     None
 }
 
+/// Whether an address from outside (Microsoft 365, a calendar file) is a kind that's safe to hand to Windows: a web
+/// page, a message, a phone call or Teams, never a file, a program or another app's handler.
+pub fn safe_link(url: &str) -> bool {
+    let lower = url.trim_start().to_ascii_lowercase();
+    ["https://", "http://", "mailto:", "tel:", "msteams:"].iter().any(|scheme| lower.starts_with(scheme)) // i18n-ignore: address schemes
+}
+
 pub fn percent_encode(text: &str) -> String {
     let mut out = String::with_capacity(text.len() * 3);
     for byte in text.bytes() {

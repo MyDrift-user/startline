@@ -37,7 +37,7 @@ impl Inbox {
     }
 
     pub fn tick(&mut self, session: &Arc<Session>, ctx: &Context) {
-        if let Some(answer) = self.answered.lock().unwrap().take() {
+        if let Some(answer) = self.answered.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take() {
             self.loading = false;
             match answer {
                 Ok(messages) => {
@@ -56,7 +56,7 @@ impl Inbox {
         let (session, slot, ctx) = (session.clone(), self.answered.clone(), ctx.clone());
         std::thread::spawn(move || {
             crate::platform::com_init();
-            *slot.lock().unwrap() = Some(session.graph.get(&graph::unread_path(MESSAGES), &[]).map(|json| graph::parse_mail(&json)));
+            *slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(session.graph.get(&graph::unread_path(MESSAGES), &[]).map(|json| graph::parse_mail(&json)));
             ctx.request_repaint();
         });
     }
