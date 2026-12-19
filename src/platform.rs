@@ -622,11 +622,16 @@ pub fn copy_text(text: &str) -> std::result::Result<(), ()> {
             let mem = GlobalAlloc(GMEM_MOVEABLE, units.len() * 2).map_err(|_| ())?;
             let ptr = GlobalLock(mem) as *mut u16;
             if ptr.is_null() {
+                let _ = GlobalFree(Some(mem));
                 return Err(());
             }
             std::ptr::copy_nonoverlapping(units.as_ptr(), ptr, units.len());
             let _ = GlobalUnlock(mem);
-            SetClipboardData(CF_UNICODETEXT, Some(HANDLE(mem.0))).map_err(|_| ())?;
+            // The clipboard owns the memory once it took it; until then it's still ours to free.
+            if SetClipboardData(CF_UNICODETEXT, Some(HANDLE(mem.0))).is_err() {
+                let _ = GlobalFree(Some(mem));
+                return Err(());
+            }
             Ok(())
         })();
         let _ = CloseClipboard();

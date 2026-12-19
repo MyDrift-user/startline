@@ -737,10 +737,10 @@ pub fn save_png(path: &std::path::Path, image: &ColorImage) -> Result<(), Box<dy
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let [width, height] = image.size;
+    let [width, height] = image.resolution();
     let backdrop = [34.0f32, 38.0, 48.0];
     let mut bytes = Vec::with_capacity(width * height * 3);
-    for pixel in &image.pixels {
+    for pixel in image.pixels() {
         // The window is see-through at the rounded corners; lay it over a neutral desktop color.
         let rest = 1.0 - pixel.a() as f32 / 255.0;
         bytes.push((pixel.r() as f32 + backdrop[0] * rest) as u8);
