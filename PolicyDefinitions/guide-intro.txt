@@ -132,12 +132,29 @@ client in Entra ID: platform Mobile and desktop applications, with the redirect 
 ms-appx-web://Microsoft.AAD.BrokerPlugin/<client ID>, "Allow public client flows" on, and the delegated Microsoft Graph
 permissions User.Read, User.ReadBasic.All, Calendars.ReadWrite and Mail.ReadBasic. Then give Startline its application
 (client) ID, and your tenant's ID or domain so that only your accounts can sign in, in any of three ways. Where more
-than one is set, Group Policy wins, then the installer, then the build:
-  Group Policy    M365ClientId and M365TenantId.
+than one is set, a fixed policy wins and locks the box in Settings, then what the person entered in Settings >
+Microsoft 365 > Advanced (or the policy's default if they entered nothing), then the installer, then the build. There
+is no client secret anywhere: Startline is a public client, with no secret or certificate in the program, the
+installer or any policy.
+  Group Policy    M365ClientId and M365TenantId, fixed or as defaults.
+  Settings        Microsoft 365 > Advanced, for one account, unless a fixed policy sets them.
   The installer   msiexec /i <msi> M365CLIENTID=<client ID> M365TENANTID=<tenant>, or setup.exe /M365CLIENTID=<client ID>
                   /M365TENANTID=<tenant>. Written to HKLM\Software\Startline for this PC or HKCU\Software\Startline for
                   one account, kept by upgrades that don't give them again, removed on uninstall.
   The build       STARTLINE_M365_CLIENT_ID and STARTLINE_M365_TENANT_ID when building, or
                   installer\windows\package.ps1 -M365ClientId <client ID> -M365TenantId <tenant>.
-Settings shows which one is in use; startline.exe --m365-source prints it. With none of them set, Microsoft 365 shows
-as not available.
+startline.exe --m365-source prints which one is in use. With none of them set, Microsoft 365 shows "No app
+registration" until one is entered.
+
+Conditional Access. When the organization's sign-in rules stop a sign-in (a device that isn't compliant or joined, a
+place or app that isn't allowed, an account not assigned to the app), Settings shows "Blocked by your organization's
+sign-in rules" with Microsoft's reason in its tooltip. Multifactor authentication and other interactive challenges
+just ask the person to sign in again.
+
+AI without shared keys. The AiApiKey policy of Startline 0.0.3 and before is no longer read, and is not in these
+templates any more: a key in it was readable by every account on the PC. Remove the value from
+Software\Policies\Startline (HKLM and HKCU) and revoke the key at its provider; Startline writes a warning to its log
+while it's still there. Instead, give the organization's AiProfiles the entra sign, so they sign in to the
+organization's own https endpoint or gateway (Azure OpenAI, API Management, any that validates a Microsoft Entra
+token) with the person's Microsoft 365 account, or let each person enter their own key, which Startline keeps in
+Windows Credential Manager.

@@ -597,17 +597,17 @@ Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer könne
 
 Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_M365ClientId">App-Registrierung (Client-ID)</string>
-      <string id="E_M365ClientId">Die Anwendungs-ID (Client-ID) der eigenen App-Registrierung der Organisation, statt der in Startline eingebauten. Muss eine GUID sein; alles andere wird ignoriert.
+      <string id="E_M365ClientId">Die Anwendungs-ID (Client-ID) der eigenen App-Registrierung der Organisation, ein öffentlicher Client ohne Geheimnis, statt der in Startline eingebauten. Muss eine GUID sein; alles andere wird ignoriert. Als feste Einstellung können Benutzer sie nicht ändern; als Standard können sie unter Einstellungen &gt; Microsoft 365 &gt; Erweitert eine eigene eingeben.
 
 Aktiviert setzt es auf den Wert unten, und Benutzer können es nicht ändern. Deaktiviert oder Nicht konfiguriert überlässt es ihnen.</string>
-      <string id="R_M365ClientId">Die Anwendungs-ID (Client-ID) der eigenen App-Registrierung der Organisation, statt der in Startline eingebauten. Muss eine GUID sein; alles andere wird ignoriert.
+      <string id="R_M365ClientId">Die Anwendungs-ID (Client-ID) der eigenen App-Registrierung der Organisation, ein öffentlicher Client ohne Geheimnis, statt der in Startline eingebauten. Muss eine GUID sein; alles andere wird ignoriert. Als feste Einstellung können Benutzer sie nicht ändern; als Standard können sie unter Einstellungen &gt; Microsoft 365 &gt; Erweitert eine eigene eingeben.
 
 Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_M365TenantId">Mandant</string>
-      <string id="E_M365TenantId">Die Mandanten-ID oder eine Domäne, etwa contoso.onmicrosoft.com. Nur Konten dieses Mandanten können sich anmelden. Nicht konfiguriert kann es jedes Geschäfts- oder Schulkonto.
+      <string id="E_M365TenantId">Die Mandanten-ID oder eine Domäne, etwa contoso.onmicrosoft.com. Nur Konten dieses Mandanten können sich anmelden. Nicht konfiguriert kann es jedes Geschäfts- oder Schulkonto. Als feste Einstellung können Benutzer sie nicht ändern.
 
 Aktiviert setzt es auf den Wert unten, und Benutzer können es nicht ändern. Deaktiviert oder Nicht konfiguriert überlässt es ihnen.</string>
-      <string id="R_M365TenantId">Die Mandanten-ID oder eine Domäne, etwa contoso.onmicrosoft.com. Nur Konten dieses Mandanten können sich anmelden. Nicht konfiguriert kann es jedes Geschäfts- oder Schulkonto.
+      <string id="R_M365TenantId">Die Mandanten-ID oder eine Domäne, etwa contoso.onmicrosoft.com. Nur Konten dieses Mandanten können sich anmelden. Nicht konfiguriert kann es jedes Geschäfts- oder Schulkonto. Als feste Einstellung können Benutzer sie nicht ändern.
 
 Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_AiAssistant">Fragen an eine KI</string>
@@ -632,10 +632,10 @@ Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer könne
 
 Ein Standard, den Benutzer ändern können: Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, bis sie es selbst ändern. Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_AiProfiles">KI-Profile</string>
-      <string id="E_AiProfiles">Eines pro Zeile: Name|Anbieter|Modell oder Name|Anbieter|Modell|Adresse|web. Anbieter ist anthropic, openai, openrouter oder compatible (jeder OpenAI-kompatible Endpunkt wie Ollama, LM Studio oder Azure OpenAI, der dann seine Adresse braucht, etwa http://localhost:11434/v1). Ein leeres Modell nimmt das schnelle des Anbieters. web lässt den Anbieter im Web suchen, für echte Links und Bilder. Als feste Einstellung werden sie allen angezeigt und können nicht entfernt werden; als Standard sind es die Profile, mit denen man beginnt.
+      <string id="E_AiProfiles">Eines pro Zeile: Name|Anbieter|Modell, dann wahlweise |Adresse, |web und |entra. Anbieter ist anthropic, openai, openrouter oder compatible (jeder OpenAI-kompatible Endpunkt wie Ollama, LM Studio oder Azure OpenAI, der dann seine Adresse braucht, etwa http://localhost:11434/v1). Ein leeres Modell nimmt das schnelle des Anbieters. web lässt den Anbieter im Web suchen, für echte Links. entra meldet sich mit dem Microsoft 365-Konto der Person beim eigenen https-Endpunkt oder Gateway der Organisation an (Azure OpenAI, API Management oder jedes, das ein Microsoft Entra-Token annimmt), für Azure AI Services; entra:&lt;scope&gt; fragt nach einem anderen Bereich, etwa entra:api://contoso-ai/.default. Ohne entra gibt jede Person ihren eigenen Schlüssel ein. Als feste Einstellung werden sie allen angezeigt und können nicht entfernt werden; als Standard sind es die Profile, mit denen man beginnt.
 
 Aktiviert fügt die Einträge unten zu den eigenen der Benutzer hinzu, und sie können sie nicht entfernen. Weitere hinzufügen können sie weiterhin. Deaktiviert oder Nicht konfiguriert überlässt es ihnen.</string>
-      <string id="R_AiProfiles">Eines pro Zeile: Name|Anbieter|Modell oder Name|Anbieter|Modell|Adresse|web. Anbieter ist anthropic, openai, openrouter oder compatible (jeder OpenAI-kompatible Endpunkt wie Ollama, LM Studio oder Azure OpenAI, der dann seine Adresse braucht, etwa http://localhost:11434/v1). Ein leeres Modell nimmt das schnelle des Anbieters. web lässt den Anbieter im Web suchen, für echte Links und Bilder. Als feste Einstellung werden sie allen angezeigt und können nicht entfernt werden; als Standard sind es die Profile, mit denen man beginnt.
+      <string id="R_AiProfiles">Eines pro Zeile: Name|Anbieter|Modell, dann wahlweise |Adresse, |web und |entra. Anbieter ist anthropic, openai, openrouter oder compatible (jeder OpenAI-kompatible Endpunkt wie Ollama, LM Studio oder Azure OpenAI, der dann seine Adresse braucht, etwa http://localhost:11434/v1). Ein leeres Modell nimmt das schnelle des Anbieters. web lässt den Anbieter im Web suchen, für echte Links. entra meldet sich mit dem Microsoft 365-Konto der Person beim eigenen https-Endpunkt oder Gateway der Organisation an (Azure OpenAI, API Management oder jedes, das ein Microsoft Entra-Token annimmt), für Azure AI Services; entra:&lt;scope&gt; fragt nach einem anderen Bereich, etwa entra:api://contoso-ai/.default. Ohne entra gibt jede Person ihren eigenen Schlüssel ein. Als feste Einstellung werden sie allen angezeigt und können nicht entfernt werden; als Standard sind es die Profile, mit denen man beginnt.
 
 Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_AiDefaultProfile">Verwendetes KI-Profil</string>
@@ -643,13 +643,6 @@ Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unte
 
 Aktiviert setzt es auf den Wert unten, und Benutzer können es nicht ändern. Deaktiviert oder Nicht konfiguriert überlässt es ihnen.</string>
       <string id="R_AiDefaultProfile">Der Name des Profils, an das Fragen gehen. Nicht konfiguriert oder nicht gefunden: das erste.
-
-Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
-      <string id="P_AiApiKey">API-Schlüssel für die Profile der Organisation</string>
-      <string id="E_AiApiKey">Wird von den Profilen der Richtlinie AiProfiles verwendet, die keinen eigenen Schlüssel haben. Wer die Stelle der Richtlinie in der Registrierung lesen kann, kann ihn lesen: Nehmen Sie lieber einen Schlüssel mit Ausgabenlimit oder ein eigenes Gateway der Organisation.
-
-Aktiviert setzt es auf den Wert unten, und Benutzer können es nicht ändern. Deaktiviert oder Nicht konfiguriert überlässt es ihnen.</string>
-      <string id="R_AiApiKey">Wird von den Profilen der Richtlinie AiProfiles verwendet, die keinen eigenen Schlüssel haben. Wer die Stelle der Richtlinie in der Registrierung lesen kann, kann ihn lesen: Nehmen Sie lieber einen Schlüssel mit Ausgabenlimit oder ein eigenes Gateway der Organisation.
 
 Ein Standard, den Benutzer ändern können: Aktiviert setzt es auf den Wert unten, bis sie es selbst ändern. Deaktiviert oder Nicht konfiguriert belässt den Standard von Startline.</string>
       <string id="P_AiOwnProfiles">Eigene KI-Profile der Benutzer</string>
@@ -893,12 +886,6 @@ Aktiviert wendet die Häkchen unten an. Deaktiviert oder Nicht konfiguriert läs
       <presentation id="P_AiDefaultProfile">
         <textBox refId="Value">
           <label>Verwendetes KI-Profil:</label>
-          <defaultValue></defaultValue>
-        </textBox>
-      </presentation>
-      <presentation id="P_AiApiKey">
-        <textBox refId="Value">
-          <label>API-Schlüssel für die Profile der Organisation:</label>
           <defaultValue></defaultValue>
         </textBox>
       </presentation>

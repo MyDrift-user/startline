@@ -136,7 +136,6 @@ pub const T: &[(&str, &str)] = &[
     ("Unticked options are removed. Their keyboard shortcuts stop working too.", "Nicht angehakte Optionen werden entfernt. Auch ihre Tastenkombinationen funktionieren dann nicht mehr."),
     // policy_rules.rs
     ("Managed by your organization", "Von Ihrer Organisation verwaltet"),
-    ("An administrator set this with a policy, so it can't be changed here.", "Ein Administrator hat dies per Richtlinie festgelegt, daher kann es hier nicht geändert werden."),
     // policy_templates.rs
     ("Enabled applies the ticks below. Disabled or Not configured allows everything.", "Aktiviert wendet die Häkchen unten an. Deaktiviert oder Nicht konfiguriert lässt alles zu."),
     ("Enabled turns this on and Disabled turns it off, and people can't change it. Not configured leaves it to them.", "Aktiviert schaltet dies ein und Deaktiviert schaltet es aus, und Benutzer können es nicht ändern. Nicht konfiguriert überlässt es ihnen."),
@@ -157,8 +156,6 @@ pub const T: &[(&str, &str)] = &[
     ("The person's calendar in the panel beside the menu (CalendarPanel) and in the menu's Today section, with Join, answers to invitations and new events. Asks for Calendars.ReadWrite. Off unless set.", "Der eigene Kalender im Bereich neben dem Menü (CalendarPanel) und im Abschnitt Heute des Menüs, mit Teilnehmen, Antworten auf Einladungen und neuen Terminen. Fordert Calendars.ReadWrite an. Aus, wenn nicht konfiguriert."),
     ("Colleagues in search, to chat with in Teams, call or mail. Asks for User.ReadBasic.All. Off unless set.", "Kolleginnen und Kollegen in der Suche, um in Teams mit ihnen zu chatten, sie anzurufen oder ihnen zu schreiben. Fordert User.ReadBasic.All an. Aus, wenn nicht konfiguriert."),
     ("The person's mail in search, by subject, and their newest unread mail in the menu's Unread mail section. Asks for Mail.ReadBasic. Off unless set.", "Die eigenen E-Mails in der Suche, nach Betreff, und die neuesten ungelesenen E-Mails im Abschnitt Ungelesene E-Mails des Menüs. Fordert Mail.ReadBasic an. Aus, wenn nicht konfiguriert."),
-    ("The application (client) ID of the organization's own app registration, used instead of the one built into Startline. Must be a GUID; anything else is ignored.", "Die Anwendungs-ID (Client-ID) der eigenen App-Registrierung der Organisation, statt der in Startline eingebauten. Muss eine GUID sein; alles andere wird ignoriert."),
-    ("The tenant ID or domain, such as contoso.onmicrosoft.com. Only accounts of this tenant can sign in. Not set, any work or school account can.", "Die Mandanten-ID oder eine Domäne, etwa contoso.onmicrosoft.com. Nur Konten dieses Mandanten können sich anmelden. Nicht konfiguriert kann es jedes Geschäfts- oder Schulkonto."),
     ("Now playing", "Aktuelle Wiedergabe"),
     ("Power actions in search", "Energieaktionen in der Suche"),
     ("Lock, sleep, sign out, switch user, restart and shut down as search results. Restart and shut down ask to be pressed twice. Each can also be removed on its own under Commands people can use.", "Sperren, Energiesparmodus, Abmelden, Benutzer wechseln, Neu starten und Herunterfahren als Suchergebnisse. Neu starten und Herunterfahren müssen zweimal gedrückt werden. Jede Aktion lässt sich auch einzeln unter Befehle, die Benutzer verwenden können, entfernen."),

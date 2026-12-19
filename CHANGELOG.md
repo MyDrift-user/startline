@@ -4,6 +4,42 @@ What changed for people using Startline, compared with the version before. A rel
 
 ## Unreleased
 
+### Microsoft 365
+- The app registration and the tenant can be entered under Settings > Microsoft 365 > Advanced. A fixed M365ClientId or M365TenantId policy still wins and locks them; a policy default, the installer's or the one built in is used while they're empty. Changing either signs the account out cleanly first
+- When the organization's sign-in rules (Conditional Access, a device that isn't compliant, an account not assigned to the app) stop a sign-in, the page says so, with Microsoft's reason in the tooltip and Sign in again beside it, instead of a sign-in loop. Multifactor authentication just asks you to sign in again
+- A permission nobody agreed to yet no longer claims your organization has to approve Startline: signing in again asks you
+- Accounts sign in at "organizations" when no tenant is set, so a personal Microsoft account is never offered
+- The Microsoft 365 page shows its state as one line with a warning icon and the reason in the tooltip, and its controls stay where they are
+
+### AI
+- API keys are kept in Windows Credential Manager, and can be given or changed for any profile, the organization's too, with the key button on its row. Keys saved by 0.0.3 move there by themselves
+- An organization's own endpoint or gateway (Azure OpenAI, API Management, any that takes a Microsoft Entra token) can sign in with your Microsoft 365 account instead of a key: `entra` in the AiProfiles policy, or Sign in with Microsoft 365 when adding an OpenAI-compatible profile
+- The AiApiKey policy is no longer read: a key in it was readable by every account on the PC. Remove it and revoke the key; Startline notes it in its log while it's there
+- A key or token is only ever sent over https, or to this PC
+- Pictures in answers are links to them: a picture loads by itself, and its address could carry the conversation to whoever a web page the model read told it to send it to
+- A provider that stops answering ends the question after a while instead of keeping it waiting for good, and Esc stops it at once
+
+### Security and reliability
+- Calendar passwords are kept in Windows Credential Manager (moved there by themselves), and only sent over https or to this PC
+- Links from Microsoft 365 and calendar files open only as web pages, mail, calls or Teams, never as a file or program
+- Every request to Microsoft, a calendar or the bank has a time limit, and an update download too
+- A calendar file with an absurd event length, or a site picture claiming a huge size, can no longer end Startline
+- The settings file keeps a backup: a damaged one is put aside and the last good one used, instead of starting over with defaults
+- startline.log in the settings folder notes warnings and why Startline stopped, never a key, token or anything you wrote; VerboseLogging = 1 under HKCU\Software\Startline adds details
+- Fixed settings show a lock beside them, with "Managed by your organization" in its tooltip, instead of a line of text under each
+
+### Start key and taskbar
+- The Start key keeps working after Windows drops a slow keyboard hook: the hooks run on a thread of their own and are put back when Windows took them away, after unlocking and after sleep
+- Another program's own Start shortcuts that send keys of their own (a remapper, a file manager keeping Start + E) no longer open Startline as well
+- Holding Start + S, or tapping S again, no longer opens Windows Search behind Startline's
+- The taskbar's buttons are looked for when they may have moved, instead of every few seconds, and nothing is polled while the Start key isn't taken over
+
+### Indexing
+- Changes to files are applied in batches, without searching the whole index for each one, so a large unzip or checkout no longer holds up search
+- The index is saved every half hour at most and when Startline ends, instead of every five minutes, and what changed is kept across a restart
+- Deleted files are cleaned out of the index as it goes, a damaged index file is refused rather than ending search, and the app icons cache stays bounded
+- modified:>date and size:> are strict now, as they read
+
 ### Search
 - The calculator, clipboard, sound output and phone rows are under "Answers" in the results, so they no longer share a name with the Quick actions section of the menu; their Settings card is called Answers too
 - The line under a result says what it is ("Currency, rates of 2026-12-04", "Turns it on"), and no longer what Enter does: that is in the tooltip, as for the other results

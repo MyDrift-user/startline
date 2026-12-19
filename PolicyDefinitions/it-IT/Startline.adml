@@ -597,17 +597,17 @@ Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modifi
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_M365ClientId">Registrazione dell'app (ID client)</string>
-      <string id="E_M365ClientId">L'ID applicazione (client) della registrazione dell'app dell'organizzazione, usato al posto di quello integrato in Startline. Deve essere un GUID; qualsiasi altro valore viene ignorato.
+      <string id="E_M365ClientId">L'ID applicazione (client) della registrazione dell'app dell'organizzazione, un client pubblico senza segreto, usato al posto di quello integrato in Startline. Deve essere un GUID; qualsiasi altro valore viene ignorato. Come impostazione fissa non si può cambiare; come impostazione predefinita ognuno può inserirne uno proprio in Impostazioni &gt; Microsoft 365 &gt; Avanzate.
 
 Abilitato lo imposta sul valore qui sotto, e gli utenti non possono modificarlo. Disabilitato o Non configurato lascia la scelta a loro.</string>
-      <string id="R_M365ClientId">L'ID applicazione (client) della registrazione dell'app dell'organizzazione, usato al posto di quello integrato in Startline. Deve essere un GUID; qualsiasi altro valore viene ignorato.
+      <string id="R_M365ClientId">L'ID applicazione (client) della registrazione dell'app dell'organizzazione, un client pubblico senza segreto, usato al posto di quello integrato in Startline. Deve essere un GUID; qualsiasi altro valore viene ignorato. Come impostazione fissa non si può cambiare; come impostazione predefinita ognuno può inserirne uno proprio in Impostazioni &gt; Microsoft 365 &gt; Avanzate.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_M365TenantId">Tenant</string>
-      <string id="E_M365TenantId">L'ID o un dominio del tenant, ad esempio contoso.onmicrosoft.com. Solo gli account di questo tenant possono accedere. Se non configurato, può farlo qualsiasi account aziendale o dell'istituto.
+      <string id="E_M365TenantId">L'ID o un dominio del tenant, ad esempio contoso.onmicrosoft.com. Solo gli account di questo tenant possono accedere. Se non configurato, può farlo qualsiasi account aziendale o dell'istituto. Come impostazione fissa non si può cambiare.
 
 Abilitato lo imposta sul valore qui sotto, e gli utenti non possono modificarlo. Disabilitato o Non configurato lascia la scelta a loro.</string>
-      <string id="R_M365TenantId">L'ID o un dominio del tenant, ad esempio contoso.onmicrosoft.com. Solo gli account di questo tenant possono accedere. Se non configurato, può farlo qualsiasi account aziendale o dell'istituto.
+      <string id="R_M365TenantId">L'ID o un dominio del tenant, ad esempio contoso.onmicrosoft.com. Solo gli account di questo tenant possono accedere. Se non configurato, può farlo qualsiasi account aziendale o dell'istituto. Come impostazione fissa non si può cambiare.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_AiAssistant">Domande a un'IA</string>
@@ -632,10 +632,10 @@ Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modifi
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo attiva e Disabilitato lo disattiva finché non lo cambiano loro. Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_AiProfiles">Profili IA</string>
-      <string id="E_AiProfiles">Uno per riga: Nome|Fornitore|Modello o Nome|Fornitore|Modello|Indirizzo|web. Fornitore è anthropic, openai, openrouter o compatible (qualsiasi endpoint compatibile con OpenAI, come Ollama, LM Studio o Azure OpenAI, che richiede allora il suo indirizzo, come http://localhost:11434/v1). Un Modello vuoto usa quello rapido del fornitore. web permette al fornitore di cercare sul Web, per link e immagini reali. Come impostazione fissa sono mostrati a tutti e non si possono rimuovere; come impostazione predefinita sono i profili con cui si inizia.
+      <string id="E_AiProfiles">Uno per riga: Nome|Fornitore|Modello, poi a scelta |Indirizzo, |web e |entra. Fornitore è anthropic, openai, openrouter o compatible (qualsiasi endpoint compatibile con OpenAI, come Ollama, LM Studio o Azure OpenAI, che richiede allora il suo indirizzo, come http://localhost:11434/v1). Un Modello vuoto usa quello rapido del fornitore. web permette al fornitore di cercare sul Web, per link reali. entra accede all'endpoint o gateway https dell'organizzazione (Azure OpenAI, API Management o qualsiasi che accetti un token Microsoft Entra) con l'account Microsoft 365 della persona, per i servizi Azure AI; entra:&lt;scope&gt; chiede un altro ambito, come entra:api://contoso-ai/.default. Senza entra ognuno inserisce la propria chiave. Come impostazione fissa sono mostrati a tutti e non si possono rimuovere; come impostazione predefinita sono i profili con cui si inizia.
 
 Abilitato aggiunge gli elementi qui sotto a quelli degli utenti, che non possono rimuoverli. Possono comunque aggiungerne altri. Disabilitato o Non configurato lascia la scelta a loro.</string>
-      <string id="R_AiProfiles">Uno per riga: Nome|Fornitore|Modello o Nome|Fornitore|Modello|Indirizzo|web. Fornitore è anthropic, openai, openrouter o compatible (qualsiasi endpoint compatibile con OpenAI, come Ollama, LM Studio o Azure OpenAI, che richiede allora il suo indirizzo, come http://localhost:11434/v1). Un Modello vuoto usa quello rapido del fornitore. web permette al fornitore di cercare sul Web, per link e immagini reali. Come impostazione fissa sono mostrati a tutti e non si possono rimuovere; come impostazione predefinita sono i profili con cui si inizia.
+      <string id="R_AiProfiles">Uno per riga: Nome|Fornitore|Modello, poi a scelta |Indirizzo, |web e |entra. Fornitore è anthropic, openai, openrouter o compatible (qualsiasi endpoint compatibile con OpenAI, come Ollama, LM Studio o Azure OpenAI, che richiede allora il suo indirizzo, come http://localhost:11434/v1). Un Modello vuoto usa quello rapido del fornitore. web permette al fornitore di cercare sul Web, per link reali. entra accede all'endpoint o gateway https dell'organizzazione (Azure OpenAI, API Management o qualsiasi che accetti un token Microsoft Entra) con l'account Microsoft 365 della persona, per i servizi Azure AI; entra:&lt;scope&gt; chiede un altro ambito, come entra:api://contoso-ai/.default. Senza entra ognuno inserisce la propria chiave. Come impostazione fissa sono mostrati a tutti e non si possono rimuovere; come impostazione predefinita sono i profili con cui si inizia.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_AiDefaultProfile">Profilo IA in uso</string>
@@ -643,13 +643,6 @@ Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta su
 
 Abilitato lo imposta sul valore qui sotto, e gli utenti non possono modificarlo. Disabilitato o Non configurato lascia la scelta a loro.</string>
       <string id="R_AiDefaultProfile">Il nome del profilo a cui vanno le domande. Se non configurato o non trovato, il primo.
-
-Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
-      <string id="P_AiApiKey">Chiave API per i profili dell'organizzazione</string>
-      <string id="E_AiApiKey">Usata dai profili del criterio AiProfiles che non hanno una chiave propria. Chiunque possa leggere la posizione del criterio nel Registro può leggerla: preferisci una chiave con un limite di spesa o un gateway dell'organizzazione.
-
-Abilitato lo imposta sul valore qui sotto, e gli utenti non possono modificarlo. Disabilitato o Non configurato lascia la scelta a loro.</string>
-      <string id="R_AiApiKey">Usata dai profili del criterio AiProfiles che non hanno una chiave propria. Chiunque possa leggere la posizione del criterio nel Registro può leggerla: preferisci una chiave con un limite di spesa o un gateway dell'organizzazione.
 
 Un valore predefinito che gli utenti possono modificare: Abilitato lo imposta sul valore qui sotto finché non lo cambiano loro. Disabilitato o Non configurato lascia il valore predefinito di Startline.</string>
       <string id="P_AiOwnProfiles">Profili IA propri delle persone</string>
@@ -893,12 +886,6 @@ Abilitato applica le selezioni qui sotto. Disabilitato o Non configurato consent
       <presentation id="P_AiDefaultProfile">
         <textBox refId="Value">
           <label>Profilo IA in uso:</label>
-          <defaultValue></defaultValue>
-        </textBox>
-      </presentation>
-      <presentation id="P_AiApiKey">
-        <textBox refId="Value">
-          <label>Chiave API per i profili dell'organizzazione:</label>
           <defaultValue></defaultValue>
         </textBox>
       </presentation>

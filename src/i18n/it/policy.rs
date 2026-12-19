@@ -129,7 +129,6 @@ pub const T: &[(&str, &str)] = &[
     ("Unticked options are removed. Their keyboard shortcuts stop working too.", "Le opzioni non selezionate vengono rimosse. Anche le loro scelte rapide da tastiera smettono di funzionare."),
     // policy_rules.rs
     ("Managed by your organization", "Gestito dalla tua organizzazione"),
-    ("An administrator set this with a policy, so it can't be changed here.", "Un amministratore l'ha impostato con un criterio, quindi non puoi modificarlo qui."),
     // policy_templates.rs
     ("Enabled applies the ticks below. Disabled or Not configured allows everything.", "Abilitato applica le selezioni qui sotto. Disabilitato o Non configurato consente tutto."),
     ("Enabled turns this on and Disabled turns it off, and people can't change it. Not configured leaves it to them.", "Abilitato lo attiva e Disabilitato lo disattiva, e gli utenti non possono modificarlo. Non configurato lascia la scelta a loro."),
@@ -150,8 +149,6 @@ pub const T: &[(&str, &str)] = &[
     ("The person's calendar in the panel beside the menu (CalendarPanel) and in the menu's Today section, with Join, answers to invitations and new events. Asks for Calendars.ReadWrite. Off unless set.", "Il calendario della persona nel pannello accanto al menu (CalendarPanel) e nella sezione Oggi del menu, con Partecipa, risposte agli inviti e nuovi eventi. Richiede Calendars.ReadWrite. Disattivato se non configurato."),
     ("Colleagues in search, to chat with in Teams, call or mail. Asks for User.ReadBasic.All. Off unless set.", "Colleghi nella ricerca, per chattare in Teams, chiamarli o scrivere loro. Richiede User.ReadBasic.All. Disattivato se non configurato."),
     ("The person's mail in search, by subject, and their newest unread mail in the menu's Unread mail section. Asks for Mail.ReadBasic. Off unless set.", "La posta della persona nella ricerca, per oggetto, e la sua posta non letta più recente nella sezione Posta non letta del menu. Richiede Mail.ReadBasic. Disattivato se non configurato."),
-    ("The application (client) ID of the organization's own app registration, used instead of the one built into Startline. Must be a GUID; anything else is ignored.", "L'ID applicazione (client) della registrazione dell'app dell'organizzazione, usato al posto di quello integrato in Startline. Deve essere un GUID; qualsiasi altro valore viene ignorato."),
-    ("The tenant ID or domain, such as contoso.onmicrosoft.com. Only accounts of this tenant can sign in. Not set, any work or school account can.", "L'ID o un dominio del tenant, ad esempio contoso.onmicrosoft.com. Solo gli account di questo tenant possono accedere. Se non configurato, può farlo qualsiasi account aziendale o dell'istituto."),
     ("Now playing", "In riproduzione"),
     ("Power actions in search", "Azioni di alimentazione nella ricerca"),
     ("Lock, sleep, sign out, switch user, restart and shut down as search results. Restart and shut down ask to be pressed twice. Each can also be removed on its own under Commands people can use.", "Blocca, sospendi, disconnetti, cambia utente, riavvia e arresta come risultati della ricerca. Riavvia e arresta vanno premuti due volte. Ognuna si può anche rimuovere da sola in Comandi che gli utenti possono usare."),
