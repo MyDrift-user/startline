@@ -659,3 +659,22 @@ fn signing_in_refreshing_and_signing_out_against_a_stand_in_for_microsoft() {
     MOCK.with(|m| *m.borrow_mut() = None);
     let _ = std::fs::remove_dir_all(&store.dir);
 }
+
+#[test]
+fn the_account_broker_fails_cleanly_without_a_registration() {
+    // Windows's real broker, with an app registration that doesn't exist: errors, never a hang or a panic, so the
+    // sign-in goes on to the browser.
+    const UNREGISTERED: &str = "00000000-0000-0000-0000-00000000dead";
+    let (done, answer) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        crate::platform::com_init();
+        let silent = auth::broker_token("organizations", UNREGISTERED, &["User.Read"], "no-such-account");
+        // No window to show it over: refused at once.
+        let interactive = auth::broker_sign_in(0, "organizations", UNREGISTERED, &["User.Read"]);
+        auth::broker_forget("organizations", UNREGISTERED, "no-such-account");
+        let _ = done.send((silent, interactive));
+    });
+    let (silent, interactive) = answer.recv_timeout(Duration::from_secs(60)).expect("the broker answered in time");
+    assert!(silent.is_err(), "{silent:?}");
+    assert!(interactive.is_err(), "{interactive:?}");
+}

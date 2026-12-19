@@ -98,28 +98,33 @@ pub fn draw(menu: &mut Menu, ui: &mut Ui, pal: Pal) {
                     detail = crate::trf!("{detail}, searches the web", detail = detail);
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    // Three slots of one width each, so the icons of every row line up whatever a row has.
+                    const SLOT: [f32; 2] = [24.0, 24.0];
+                    let icon = |glyph: char, color: Color32| RichText::new(glyph.to_string()).font(icon_font(12.0)).color(color);
                     if profile.org {
-                        ui.label(RichText::new('\u{E72E}'.to_string()).font(icon_font(12.0)).color(pal.sub)).on_hover_text(tr("Set by your organization"));
-                    } else if ui.small_button(RichText::new('\u{E74D}'.to_string()).font(icon_font(12.0))).on_hover_text(tr("Remove")).clicked() {
+                        ui.add_sized(SLOT, Label::new(icon('\u{E72E}', pal.sub))).on_hover_text(tr("Set by your organization"));
+                    } else if ui.add_sized(SLOT, Button::new(icon('\u{E74D}', pal.text)).small()).on_hover_text(tr("Remove")).clicked() {
                         remove = Some(profile.name.clone());
                     }
-                    match &profile.auth {
+                    let warning = match &profile.auth {
                         // The organization's endpoint takes the Microsoft 365 sign-in: there's no key to give.
                         Auth::Entra(_) => {
                             let signed_in = crate::m365::signed_in(&menu.cfg);
-                            let glyph = if signed_in { '\u{E77B}' } else { '\u{E7BA}' };
-                            let color = if signed_in { pal.sub } else { crate::m365::page::warning_color() };
-                            let tip = if signed_in { tr("Signs in with your Microsoft 365 account") } else { tr("Signs in with your Microsoft 365 account: sign in on the Microsoft 365 page first.") };
-                            ui.label(RichText::new(glyph.to_string()).font(icon_font(12.0)).color(color)).on_hover_text(tip);
+                            ui.add_sized(SLOT, Label::new(icon('\u{E77B}', pal.sub))).on_hover_text(tr("Signs in with your Microsoft 365 account"));
+                            (!signed_in).then(|| tr("Signs in with your Microsoft 365 account: sign in on the Microsoft 365 page first."))
                         }
                         Auth::Key => {
-                            if ui.small_button(RichText::new('\u{E8D7}'.to_string()).font(icon_font(12.0))).on_hover_text(tr("API key")).clicked() {
+                            if ui.add_sized(SLOT, Button::new(icon('\u{E8D7}', pal.text)).small()).on_hover_text(tr("API key")).clicked() {
                                 menu.ai_key_edit = Some(crate::ai_page::KeyEdit { name: profile.name.clone(), key: String::new() });
                             }
-                            if ai::needs_key(profile) {
-                                ui.label(RichText::new('\u{E7BA}'.to_string()).font(icon_font(12.0)).color(crate::m365::page::warning_color())).on_hover_text(tr("No API key"));
-                            }
+                            ai::needs_key(profile).then(|| tr("No API key"))
                         }
+                    };
+                    match warning {
+                        Some(why) => {
+                            ui.add_sized(SLOT, Label::new(icon('\u{E7BA}', crate::m365::page::warning_color()))).on_hover_text(why);
+                        }
+                        None => ui.add_space(SLOT[0] + ui.spacing().item_spacing.x),
                     }
                     ui.add(Label::new(RichText::new(detail).size(12.0).color(pal.sub)).truncate());
                 });
